@@ -7,6 +7,7 @@ import android.preference.PreferenceManager;
 import org.handmadeideas.chordreader.R;
 import org.handmadeideas.chordreader.chords.NoteNaming;
 import org.handmadeideas.chordreader.data.ColorScheme;
+import org.handmadeideas.chordreader.data.SearchEngine;
 import org.handmadeideas.chordreader.util.UtilLogger;
 
 public class PreferenceHelper {
@@ -14,6 +15,7 @@ public class PreferenceHelper {
 	private static float textSize = -1;
 	private static ColorScheme colorScheme = null;
 	private static NoteNaming noteNaming = null;
+	private static SearchEngine searchEngine = null;
 	
 	private static UtilLogger log = new UtilLogger(org.handmadeideas.chordreader.helper.PreferenceHelper.class);
 		
@@ -48,6 +50,7 @@ public class PreferenceHelper {
 		textSize = -1;
 		colorScheme = null;
 		noteNaming = null;
+		searchEngine = null;
 	}
 	
 	private static void cacheTextsize(Context context, int dimenId) {
@@ -103,6 +106,30 @@ public class PreferenceHelper {
 		
 		editor.commit();
 		
+	}
+
+	public static SearchEngine getSearchEngine(Context context) {
+
+		if (searchEngine == null) {
+
+			SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+			String name = sharedPrefs.getString(
+					context.getString(R.string.pref_search_engine), SearchEngine.Google.name());
+
+			searchEngine = SearchEngine.fromName(name);
+		}
+
+		return searchEngine;
+	}
+
+	public static void setSearchEngine(Context context, SearchEngine engine) {
+
+		searchEngine = engine;
+
+		SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+		sharedPrefs.edit()
+				.putString(context.getString(R.string.pref_search_engine), engine.name())
+				.apply();
 	}
 
 	public static NoteNaming getNoteNaming(Context context) {

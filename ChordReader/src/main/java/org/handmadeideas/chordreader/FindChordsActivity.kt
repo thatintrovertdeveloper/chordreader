@@ -27,6 +27,7 @@ import org.handmadeideas.chordreader.chords.NoteNaming
 import org.handmadeideas.chordreader.chords.regex.ChordInText
 import org.handmadeideas.chordreader.chords.regex.ChordParser
 import org.handmadeideas.chordreader.data.ColorScheme
+import org.handmadeideas.chordreader.data.SearchEngine
 import org.handmadeideas.chordreader.db.ChordReaderDBHelper
 import org.handmadeideas.chordreader.helper.ChordDictionary
 import org.handmadeideas.chordreader.helper.PreferenceHelper
@@ -165,6 +166,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         uiState.colorScheme = PreferenceHelper.getColorScheme(this)
         uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
         uiState.noteNaming = PreferenceHelper.getNoteNaming(this)
+        uiState.searchEngine = PreferenceHelper.getSearchEngine(this)
     }
 
     private fun noteNaming(): NoteNaming = PreferenceHelper.getNoteNaming(this)
@@ -222,7 +224,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun checkHtmlOfUnknownWebpage(): Boolean {
-        if (url?.contains("google.com") == true) {
+        if (SearchEngine.isSearchResultsUrl(url)) {
             return false
         }
         val text = WebPageExtractionHelper.convertHtmlToText(html.orEmpty())
@@ -251,7 +253,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         }
         saveQuery(searchText)
         val encoded = URLEncoder.encode("$searchText ${getString(R.string.chords_keyword)}", "UTF-8")
-        loadUrl("https://www.google.com/search?q=$encoded")
+        loadUrl(uiState.searchEngine.buildUrl(encoded))
     }
 
     private fun hideKeyboard() {
@@ -504,6 +506,11 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onSearchTextChange(text: String) {
         uiState.searchText = text
+    }
+
+    override fun onSearchEngineChange(engine: SearchEngine) {
+        uiState.searchEngine = engine
+        PreferenceHelper.setSearchEngine(this, engine)
     }
 
     override fun onSearch() = performSearch()

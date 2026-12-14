@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -74,6 +75,7 @@ import androidx.compose.ui.window.PopupProperties
 import org.handmadeideas.chordreader.R
 import org.handmadeideas.chordreader.chords.Chord
 import org.handmadeideas.chordreader.chords.NoteNaming
+import org.handmadeideas.chordreader.data.SearchEngine
 import org.handmadeideas.chordreader.helper.ChordDictionary
 import org.handmadeideas.chordreader.helper.DialogHelper
 import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
@@ -81,6 +83,7 @@ import kotlin.math.roundToInt
 
 interface FindChordsCallbacks {
     fun onSearchTextChange(text: String)
+    fun onSearchEngineChange(engine: SearchEngine)
     fun onSearch()
     fun onMessageClick()
     fun onMenuSearch()
@@ -252,48 +255,79 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
 @Composable
 private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
     var expanded by remember { mutableStateOf(false) }
+    var engineExpanded by remember { mutableStateOf(false) }
     val filtered = remember(state.searchText, state.suggestions) {
         state.suggestions
             .filter { state.searchText.isBlank() || it.contains(state.searchText, ignoreCase = true) }
             .take(8)
     }
 
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = state.searchText,
-                onValueChange = {
-                    callbacks.onSearchTextChange(it)
-                    expanded = true
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.chord_search_hint)) },
-                leadingIcon = { Text("\u2315") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
-            )
-            if (state.searchText.isNotEmpty()) {
-                IconButton(onClick = callbacks::onSearch) {
-                    Text("\u2315", fontSize = 22.sp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.searchText,
+                    onValueChange = {
+                        callbacks.onSearchTextChange(it)
+                        expanded = true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.chord_search_hint)) },
+                    leadingIcon = { Text("\u2315") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
+                )
+                if (state.searchText.isNotEmpty()) {
+                    IconButton(onClick = callbacks::onSearch) {
+                        Text("\u2315", fontSize = 22.sp)
+                    }
+                }
+            }
+            DropdownMenu(
+                expanded = expanded && filtered.isNotEmpty(),
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.fillMaxWidth(0.9f),
+            ) {
+                filtered.forEach { suggestion ->
+                    DropdownMenuItem(
+                        text = { Text(suggestion) },
+                        onClick = {
+                            expanded = false
+                            callbacks.onSearchTextChange(suggestion)
+                        },
+                    )
                 }
             }
         }
-        DropdownMenu(
-            expanded = expanded && filtered.isNotEmpty(),
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.fillMaxWidth(0.9f),
-        ) {
-            filtered.forEach { suggestion ->
-                DropdownMenuItem(
-                    text = { Text(suggestion) },
-                    onClick = {
-                        expanded = false
-                        callbacks.onSearchTextChange(suggestion)
-                    },
-                )
+        Box {
+            AssistChip(
+                onClick = { engineExpanded = true },
+                label = {
+                    Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
+                },
+                trailingIcon = { Text("\u25be") },
+            )
+            DropdownMenu(
+                expanded = engineExpanded,
+                onDismissRequest = { engineExpanded = false },
+            ) {
+                SearchEngine.entries.forEach { engine ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(engine.labelRes)) },
+                        trailingIcon = if (engine == state.searchEngine) {
+                            { Text("\u2713") }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            engineExpanded = false
+                            callbacks.onSearchEngineChange(engine)
+                        },
+                    )
+                }
             }
         }
     }

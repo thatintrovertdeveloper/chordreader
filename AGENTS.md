@@ -20,7 +20,7 @@ Package layout under `ChordReader/src/main/java/org/handmadeideas/chordreader/`:
 | `ui.theme` | `Theme.kt`: Material 3 light/dark color schemes and `ChordReaderTheme`. |
 | `chords` | Chord domain model: component enums (`ChordRoot`, `ChordQuality`, `ChordExtended`, `ChordAdded`, `ChordSuspended`, `NoteNaming`) and `Chord`. |
 | `chords.regex` | Chord recognition pipeline: regex construction, tokenizer, parser, match holders. |
-| `data` | UI theme data (`ColorScheme`). |
+| `data` | UI theme data (`ColorScheme`) and search engine options (`SearchEngine`). |
 | `db` | Manual SQLite persistence (`ChordReaderDBHelper`, `Transposition`). |
 | `helper` | Android-facing utilities: files, preferences, chord dictionary, web extraction, transposition, theme wrapping. |
 | `util` | Pure-Java/Android-light helpers: logging, string/array/list utilities, `StopWatch`, `EnumMultiMapBuilder`. |

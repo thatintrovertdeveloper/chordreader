@@ -8,6 +8,7 @@ import org.handmadeideas.chordreader.R
 import org.handmadeideas.chordreader.chords.Chord
 import org.handmadeideas.chordreader.chords.NoteNaming
 import org.handmadeideas.chordreader.data.ColorScheme
+import org.handmadeideas.chordreader.data.SearchEngine
 
 enum class MainMode { Searching, Viewing }
 
@@ -55,5 +56,6 @@ class FindChordsUiState {
     var colorScheme by mutableStateOf<ColorScheme?>(null)
     var textSizeSp by mutableStateOf(16f)
     var noteNaming by mutableStateOf<NoteNaming?>(null)
+    var searchEngine by mutableStateOf(SearchEngine.Google)
     var webCanGoBack by mutableStateOf(false)
 }
