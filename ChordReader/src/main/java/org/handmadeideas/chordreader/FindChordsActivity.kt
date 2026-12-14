@@ -225,13 +225,13 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         if (url?.contains("google.com") == true) {
             return false
         }
-        val text = WebPageExtractionHelper.convertHtmlToText(html) ?: return false
+        val text = WebPageExtractionHelper.convertHtmlToText(html.orEmpty())
         return ChordParser.containsLineWithChords(text, noteNaming())
     }
 
     private fun checkHtmlOfKnownWebpage(): Boolean {
         val page = chordWebpage ?: return false
-        val chordChart = WebPageExtractionHelper.extractChordChart(page, html, noteNaming())
+        val chordChart = WebPageExtractionHelper.extractChordChart(page, html.orEmpty(), noteNaming())
             ?: return false
         return ChordParser.containsLineWithChords(chordChart, noteNaming())
     }
@@ -274,10 +274,10 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private fun analyzeHtml() {
         val page = chordWebpage
         chordText = if (page != null) {
-            WebPageExtractionHelper.extractChordChart(page, html, noteNaming())
+            WebPageExtractionHelper.extractChordChart(page, html.orEmpty(), noteNaming())
         } else {
-            WebPageExtractionHelper.extractLikelyChordChart(html, noteNaming())
-                ?: WebPageExtractionHelper.convertHtmlToText(html)
+            WebPageExtractionHelper.extractLikelyChordChart(html.orEmpty(), noteNaming())
+                ?: WebPageExtractionHelper.convertHtmlToText(html.orEmpty())
         }
         showConfirmChordchartDialog(false)
     }

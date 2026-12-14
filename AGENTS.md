@@ -78,7 +78,7 @@ No custom Gradle tasks, scripts, hooks, or CI exist. Do not run `clean` as a ver
 
 ## Code Conventions & Common Patterns
 
-- **Language/toolchain**: Kotlin for UI (`ui.*` packages, activities), Java for chord logic, parsing, DB, file, and web helpers. Java 17 source/target. Compose uses the Kotlin 2.2.10 Compose compiler plugin. Do not add dependencies casually.
+- **Language/toolchain**: Kotlin for UI (`ui.*` packages, activities) and web extraction; Java for chord logic, parsing, DB, and file helpers. Java 17 source/target. Compose uses the Kotlin 2.2.10 Compose compiler plugin. Do not add dependencies casually.
 - **Formatting**: Java files use tabs and same-line braces. Kotlin files use 4-space indentation and standard Kotlin formatting. Classes `UpperCamelCase`, methods/fields `lowerCamelCase`, constants `UPPER_SNAKE`. Enum constants are domain names such as `Major7`, `Add9`, `Sus4`, `PowerChord`.
 - **Logging**: Java classes declare `private static UtilLogger log = new UtilLogger(SomeClass.class);`; Kotlin uses `private val log = UtilLogger(SomeClass::class.java)`. Use `log.d("fmt %s", arg)` / `log.e(e, "...")`. Do not use `android.util.Log` directly. `UtilLogger.DEBUG_MODE` is `false`, so `d/i/w` are no-ops; `e` always logs.
 - **Error handling**: catch, log, return a benign default (`null`, `""`, `false`, empty list). Never fail silently; close cursors, streams and DB helpers in `finally`.
@@ -100,7 +100,7 @@ No custom Gradle tasks, scripts, hooks, or CI exist. Do not run `clean` as a ver
 - `.../ui/theme/Theme.kt` — Material 3 color schemes.
 - `.../chords/regex/ChordParser.java` / `ChordRegexes.java` / `ChordRegex.java` / `ChordInText.java` / `TokenInText.java` — parsing pipeline and heuristics (`Am I`, `A lady`, `R.` filtering).
 - `.../chords/Chord.java` and `NoteNaming.java` plus the component enums — chord model and alias tables.
-- `.../helper/WebPageExtractionHelper.java` — brittle site-specific HTML extraction.
+- `.../helper/WebPageExtractionHelper.kt` — brittle site-specific HTML extraction.
 - `.../helper/SaveFileHelper.java`, `.../db/ChordReaderDBHelper.java`, `.../helper/PreferenceHelper.java` — persistence and settings.
 - `.../helper/TransposeHelper.java`, `.../helper/ChordDictionary.java`, `.../helper/DialogHelper.java` (transpose/capo bounds) — transposition and fingering data.
 - `ChordReader/build.gradle.kts`, `gradle/libs.versions.toml`, `settings.gradle.kts` — build configuration.
