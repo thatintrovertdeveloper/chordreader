@@ -1,0 +1,687 @@
+package org.handmadeideas.chordreader
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.fromHtml
+import org.handmadeideas.chordreader.chords.Chord
+import org.handmadeideas.chordreader.chords.NoteNaming
+import org.handmadeideas.chordreader.chords.regex.ChordInText
+import org.handmadeideas.chordreader.chords.regex.ChordParser
+import org.handmadeideas.chordreader.data.ColorScheme
+import org.handmadeideas.chordreader.db.ChordReaderDBHelper
+import org.handmadeideas.chordreader.helper.ChordDictionary
+import org.handmadeideas.chordreader.helper.PreferenceHelper
+import org.handmadeideas.chordreader.helper.SaveFileHelper
+import org.handmadeideas.chordreader.helper.ThemeHelper
+import org.handmadeideas.chordreader.helper.TransposeHelper
+import org.handmadeideas.chordreader.helper.WebPageExtractionHelper
+import org.handmadeideas.chordreader.ui.main.ChordDisplay
+import org.handmadeideas.chordreader.ui.main.FindChordsCallbacks
+import org.handmadeideas.chordreader.ui.main.FindChordsScreen
+import org.handmadeideas.chordreader.ui.main.FindChordsUiState
+import org.handmadeideas.chordreader.ui.main.MainDialog
+import org.handmadeideas.chordreader.ui.main.MainMode
+import org.handmadeideas.chordreader.ui.main.ProgressState
+import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import org.handmadeideas.chordreader.util.UtilLogger
+import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.TimeUnit
+
+class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
+
+    private val uiState = FindChordsUiState()
+    private lateinit var webView: WebView
+    private lateinit var wakeLock: PowerManager.WakeLock
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var chordWebpage: ChordWebpage? = null
+
+    @Volatile
+    private var html: String? = null
+    private var url: String? = null
+
+    private var filename: String? = null
+
+    @Volatile
+    private var chordText: String? = null
+    private var chordsInText: List<ChordInText>? = null
+    private var capoFret = 0
+    private var transposeHalfSteps = 0
+
+    private val settingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        PreferenceHelper.clearCache()
+        applyPreferences()
+        val noteNamingChanged = result.data
+            ?.getBooleanExtra(SettingsActivity.EXTRA_NOTE_NAMING_CHANGED, false) == true
+        val currentFilename = filename
+        if (noteNamingChanged && uiState.mode == MainMode.Viewing && currentFilename != null) {
+            openFile(currentFilename)
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(ThemeHelper.wrap(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val powerManager = getSystemService(PowerManager::class.java)
+        wakeLock = powerManager.newWakeLock(PowerManager.FULL_WAKE_LOCK, packageName)
+
+        setUpWebView()
+        loadQuerySuggestions()
+        initializeChordDictionary()
+        applyPreferences()
+        showInitialMessage()
+
+        setContent {
+            ChordReaderTheme {
+                FindChordsScreen(uiState, webView, this)
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this) {
+            if (uiState.mode == MainMode.Searching && webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyPreferences()
+        if (uiState.mode == MainMode.Viewing && !wakeLock.isHeld) {
+            acquireWakeLock()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (wakeLock.isHeld) {
+            wakeLock.release()
+        }
+    }
+
+    private fun acquireWakeLock() {
+        @Suppress("DEPRECATION")
+        wakeLock.acquire()
+    }
+
+    private fun setUpWebView() {
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            webViewClient = CustomWebViewClient()
+            addJavascriptInterface(this@FindChordsActivity, "HTMLOUT")
+        }
+    }
+
+    private fun loadQuerySuggestions() {
+        Thread {
+            var dbHelper: ChordReaderDBHelper? = null
+            try {
+                dbHelper = ChordReaderDBHelper(this)
+                val queryLimit = System.currentTimeMillis() - HISTORY_WINDOW
+                val queries = dbHelper.findAllQueries(queryLimit, "")
+                runOnUiThread { uiState.suggestions = queries }
+            } finally {
+                dbHelper?.close()
+            }
+        }.start()
+    }
+
+    private fun initializeChordDictionary() {
+        Thread { ChordDictionary.initialize(this) }.start()
+    }
+
+    private fun applyPreferences() {
+        PreferenceHelper.clearCache()
+        uiState.colorScheme = PreferenceHelper.getColorScheme(this)
+        uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
+        uiState.noteNaming = PreferenceHelper.getNoteNaming(this)
+    }
+
+    private fun noteNaming(): NoteNaming = PreferenceHelper.getNoteNaming(this)
+
+    private fun showInitialMessage() {
+        if (PreferenceHelper.getFirstRunPreference(this)) {
+            uiState.dialog = MainDialog.Intro(
+                AnnotatedString.fromHtml(getString(R.string.first_run_message)),
+            )
+        }
+    }
+
+    // JS bridge
+
+    @JavascriptInterface
+    fun showHTML(html: String?) {
+        this.html = html
+        handler.post { urlAndHtmlLoaded() }
+    }
+
+    private fun getHtmlFromWebView() {
+        webView.loadUrl(
+            "javascript:(function(){" +
+                "var h=document.getElementsByTagName('html')[0];" +
+                "window.HTMLOUT.showHTML(h?'<head>'+h.innerHTML+'</head>':'');" +
+                "})();",
+        )
+    }
+
+    private fun urlLoading(url: String) {
+        uiState.loading = true
+        uiState.infoVisible = false
+        uiState.messageRes = R.string.loading
+        uiState.messageClickable = false
+    }
+
+    private fun urlLoaded(url: String) {
+        this.url = url
+        chordWebpage = findKnownWebpage(url)
+        handler.post { getHtmlFromWebView() }
+    }
+
+    private fun urlAndHtmlLoaded() {
+        uiState.loading = false
+        uiState.infoVisible = true
+        uiState.webVisible = true
+
+        val found = if (chordWebpage != null) {
+            checkHtmlOfKnownWebpage()
+        } else {
+            checkHtmlOfUnknownWebpage()
+        }
+        uiState.messageRes = if (found) R.string.chords_found else R.string.find_chords_second_message
+        uiState.messageClickable = true
+    }
+
+    private fun checkHtmlOfUnknownWebpage(): Boolean {
+        if (url?.contains("google.com") == true) {
+            return false
+        }
+        val text = WebPageExtractionHelper.convertHtmlToText(html) ?: return false
+        return ChordParser.containsLineWithChords(text, noteNaming())
+    }
+
+    private fun checkHtmlOfKnownWebpage(): Boolean {
+        val page = chordWebpage ?: return false
+        val chordChart = WebPageExtractionHelper.extractChordChart(page, html, noteNaming())
+            ?: return false
+        return ChordParser.containsLineWithChords(chordChart, noteNaming())
+    }
+
+    private fun findKnownWebpage(url: String): ChordWebpage? =
+        if (url.contains("chordie.com")) ChordWebpage.Chordie else null
+
+    private fun loadUrl(url: String) {
+        webView.loadUrl(url)
+    }
+
+    private fun performSearch() {
+        hideKeyboard()
+        val searchText = uiState.searchText.trim()
+        if (searchText.isEmpty()) {
+            return
+        }
+        saveQuery(searchText)
+        val encoded = URLEncoder.encode("$searchText ${getString(R.string.chords_keyword)}", "UTF-8")
+        loadUrl("https://www.google.com/search?q=$encoded")
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        imm.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+    }
+
+    private fun saveQuery(searchText: String) {
+        var dbHelper: ChordReaderDBHelper? = null
+        try {
+            dbHelper = ChordReaderDBHelper(this)
+            if (dbHelper.saveQuery(searchText)) {
+                uiState.suggestions = listOf(searchText) + uiState.suggestions
+            }
+        } finally {
+            dbHelper?.close()
+        }
+    }
+
+    private fun analyzeHtml() {
+        val page = chordWebpage
+        chordText = if (page != null) {
+            WebPageExtractionHelper.extractChordChart(page, html, noteNaming())
+        } else {
+            WebPageExtractionHelper.extractLikelyChordChart(html, noteNaming())
+                ?: WebPageExtractionHelper.convertHtmlToText(html)
+        }
+        showConfirmChordchartDialog(false)
+    }
+
+    private fun showConfirmChordchartDialog(editMode: Boolean) {
+        uiState.dialog = MainDialog.ConfirmChart(editMode, chordText ?: "")
+    }
+
+    private fun switchToViewingMode() {
+        if (!wakeLock.isHeld) {
+            acquireWakeLock()
+        }
+        resetDataExceptChordTextAndFilename()
+        uiState.mode = MainMode.Viewing
+        uiState.dialog = null
+        analyzeChordsAndShowChordView()
+    }
+
+    private fun switchToSearchingMode() {
+        if (wakeLock.isHeld) {
+            wakeLock.release()
+        }
+        resetData()
+        uiState.mode = MainMode.Searching
+        uiState.dialog = null
+    }
+
+    private fun resetData() {
+        chordText = null
+        filename = null
+        resetDataExceptChordTextAndFilename()
+        uiState.chordDisplay = null
+    }
+
+    private fun resetDataExceptChordTextAndFilename() {
+        chordsInText = null
+        val currentFilename = filename
+        if (currentFilename != null) {
+            var dbHelper: ChordReaderDBHelper? = null
+            try {
+                dbHelper = ChordReaderDBHelper(this)
+                val transposition = dbHelper.findTranspositionByFilename(currentFilename)
+                if (transposition != null) {
+                    capoFret = transposition.capo
+                    transposeHalfSteps = transposition.transpose
+                } else {
+                    capoFret = 0
+                    transposeHalfSteps = 0
+                }
+            } finally {
+                dbHelper?.close()
+            }
+        } else {
+            capoFret = 0
+            transposeHalfSteps = 0
+        }
+    }
+
+    private fun analyzeChordsAndShowChordView() {
+        val text = chordText ?: return
+        chordsInText = ChordParser.findChordsInText(text, noteNaming())
+        showChordView()
+    }
+
+    private fun showChordView() {
+        runWithProgress(R.string.loading_title, R.string.please_wait) {
+            if (capoFret != 0 || transposeHalfSteps != 0) {
+                updateChordsInTextForTransposition(-transposeHalfSteps, -capoFret)
+            }
+            buildUpChordDisplay()
+        }
+    }
+
+    private fun runWithProgress(titleRes: Int, messageRes: Int, work: () -> ChordDisplay?) {
+        uiState.progress = ProgressState(titleRes, messageRes)
+        val start = SystemClock.uptimeMillis()
+        Thread {
+            val result = work()
+            val elapsed = SystemClock.uptimeMillis() - start
+            if (elapsed < PROGRESS_DIALOG_MIN_TIME) {
+                try {
+                    Thread.sleep(PROGRESS_DIALOG_MIN_TIME - elapsed)
+                } catch (_: InterruptedException) {
+                }
+            }
+            runOnUiThread {
+                uiState.chordDisplay = result
+                uiState.progress = null
+            }
+        }.start()
+    }
+
+    private fun updateChordsInTextForTransposition(transposeDiff: Int, capoDiff: Int) {
+        chordsInText?.forEach { chordInText ->
+            chordInText.chord = TransposeHelper.transposeChord(
+                chordInText.chord,
+                capoDiff,
+                transposeDiff,
+            )
+        }
+    }
+
+    private fun buildUpChordDisplay(): ChordDisplay? {
+        val text = chordText ?: return null
+        val chords = chordsInText ?: return null
+        val naming = noteNaming()
+
+        var lastEndIndex = 0
+        val builder = StringBuilder()
+        val ranges = ArrayList<IntRange>(chords.size)
+        val displayedChords = ArrayList<Chord>(chords.size)
+
+        for (chordInText in chords) {
+            builder.append(text.substring(lastEndIndex, chordInText.startIndex))
+            val chordAsString = chordInText.chord.toPrintableString(naming)
+            builder.append(chordAsString)
+            ranges.add(IntRange(builder.length - chordAsString.length, builder.length - 1))
+            displayedChords.add(chordInText.chord)
+            lastEndIndex = chordInText.endIndex
+        }
+        builder.append(text.substring(lastEndIndex))
+
+        return ChordDisplay(builder.toString(), ranges, displayedChords)
+    }
+
+    private fun openFile(filenameToOpen: String) {
+        filename = filenameToOpen
+        chordText = SaveFileHelper.openFile(this, filenameToOpen)
+        switchToViewingMode()
+    }
+
+    private fun showSaveChordchartDialog() {
+        if (!checkSdCard()) {
+            return
+        }
+        val suggestedName = when {
+            filename != null -> filename!!
+            uiState.searchText.isNotBlank() ->
+                uiState.searchText.trim().replace(' ', '_') + ".txt"
+            else -> "filename.txt"
+        }
+        uiState.dialog = MainDialog.SaveFile(suggestedName)
+    }
+
+    private fun isInvalidFilename(filename: String?): Boolean {
+        if (filename.isNullOrEmpty()) {
+            return true
+        }
+        return filename.contains("/") ||
+            filename.contains(":") ||
+            filename.contains(" ") ||
+            !filename.endsWith(".txt")
+    }
+
+    private fun saveFile(filename: String, filetext: String?) {
+        val text = filetext ?: return
+        val transpose = transposeHalfSteps
+        val capo = capoFret
+        Thread {
+            var dbHelper: ChordReaderDBHelper? = null
+            try {
+                dbHelper = ChordReaderDBHelper(this)
+                dbHelper.saveTransposition(filename, transpose, capo)
+            } finally {
+                dbHelper?.close()
+            }
+            val saved = SaveFileHelper.saveFile(this, text, filename)
+            runOnUiThread {
+                toast(if (saved) R.string.file_saved else R.string.unable_to_save_file)
+            }
+        }.start()
+    }
+
+    private fun startDeleteSavedFilesDialog() {
+        if (!checkSdCard()) {
+            return
+        }
+        val filenames = SaveFileHelper.getSavedFilenames(this)
+        if (filenames.isEmpty()) {
+            toast(R.string.no_saved_files)
+            return
+        }
+        uiState.dialog = MainDialog.DeleteFiles(filenames, BooleanArray(filenames.size))
+    }
+
+    private fun showOpenFileDialog(sortedByDate: Boolean) {
+        if (!checkSdCard()) {
+            return
+        }
+        val filenames = ArrayList(SaveFileHelper.getSavedFilenames(this))
+        if (filenames.isEmpty()) {
+            toast(R.string.no_saved_files)
+            return
+        }
+        if (!sortedByDate) {
+            filenames.sortBy { it.lowercase() }
+        }
+        val selected = filename?.let { filenames.indexOf(it) } ?: -1
+        uiState.dialog = MainDialog.OpenFile(filenames, selected, sortedByDate)
+    }
+
+    private fun checkSdCard(): Boolean {
+        val exists = SaveFileHelper.checkStorageExists(this)
+        if (!exists) {
+            toast(R.string.sd_card_not_found)
+        }
+        return exists
+    }
+
+    private fun toast(resId: Int) {
+        Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refreshWebView() {
+        webView.reload()
+    }
+
+    private fun stopWebView() {
+        Toast.makeText(this, R.string.stopping, Toast.LENGTH_SHORT).show()
+        webView.stopLoading()
+    }
+
+    // FindChordsCallbacks
+
+    override fun onSearchTextChange(text: String) {
+        uiState.searchText = text
+    }
+
+    override fun onSearch() = performSearch()
+
+    override fun onMessageClick() {
+        if (uiState.messageClickable) {
+            analyzeHtml()
+        }
+    }
+
+    override fun onMenuSearch() = switchToSearchingMode()
+
+    override fun onMenuTranspose() {
+        uiState.dialog = MainDialog.Transpose(capoFret, transposeHalfSteps)
+    }
+
+    override fun onMenuSave() = showSaveChordchartDialog()
+
+    override fun onMenuRefresh() = refreshWebView()
+
+    override fun onMenuStop() = stopWebView()
+
+    override fun onMenuOpenFile() = showOpenFileDialog(true)
+
+    override fun onMenuEditFile() {
+        if (chordText != null) {
+            showConfirmChordchartDialog(true)
+        }
+    }
+
+    override fun onMenuManageFiles() = startDeleteSavedFilesDialog()
+
+    override fun onMenuSettings() {
+        settingsLauncher.launch(Intent(this, SettingsActivity::class.java))
+    }
+
+    override fun onMenuAbout() {
+        startActivity(Intent(this, AboutActivity::class.java))
+    }
+
+    override fun onDialogDismiss() {
+        uiState.dialog = null
+    }
+
+    override fun onIntroConfirmed() {
+        PreferenceHelper.setFirstRunPreference(this, false)
+        uiState.dialog = null
+    }
+
+    override fun onConfirmChart(text: String) {
+        chordText = text
+        switchToViewingMode()
+    }
+
+    override fun onSaveFile(filename: String) {
+        uiState.dialog = null
+        if (isInvalidFilename(filename)) {
+            toast(R.string.enter_good_filename)
+        } else if (SaveFileHelper.fileExists(this, filename)) {
+            uiState.dialog = MainDialog.OverwriteFile(filename)
+        } else {
+            saveFile(filename, chordText)
+        }
+    }
+
+    override fun onOverwriteFile(filename: String) {
+        uiState.dialog = null
+        saveFile(filename, chordText)
+    }
+
+    override fun onOpenFile(filename: String) {
+        uiState.dialog = null
+        openFile(filename)
+    }
+
+    override fun onToggleOpenFileSort() {
+        val current = uiState.dialog as? MainDialog.OpenFile ?: return
+        uiState.dialog = null
+        showOpenFileDialog(!current.sortedByDate)
+    }
+
+    override fun onDeleteFiles(checked: BooleanArray) {
+        val current = uiState.dialog as? MainDialog.DeleteFiles ?: return
+        if (checked.none { it }) {
+            uiState.dialog = null
+        } else {
+            uiState.dialog = MainDialog.ConfirmDelete(current.filenames, checked)
+        }
+    }
+
+    override fun onDeleteAllFiles() {
+        val current = uiState.dialog as? MainDialog.DeleteFiles ?: return
+        uiState.dialog = MainDialog.ConfirmDelete(current.filenames, BooleanArray(current.filenames.size) { true })
+    }
+
+    override fun onConfirmDelete(checked: BooleanArray) {
+        val current = uiState.dialog as? MainDialog.ConfirmDelete ?: return
+        var count = 0
+        checked.forEachIndexed { index, isChecked ->
+            if (isChecked) {
+                SaveFileHelper.deleteFile(this, current.filenames[index])
+                count++
+            }
+        }
+        if (count > 0) {
+            Toast.makeText(
+                this,
+                getString(R.string.files_deleted, count),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+        uiState.dialog = null
+    }
+
+    override fun onTranspose(capo: Int, transpose: Int) {
+        uiState.dialog = null
+        val currentFilename = filename
+        if (currentFilename != null) {
+            var dbHelper: ChordReaderDBHelper? = null
+            try {
+                dbHelper = ChordReaderDBHelper(this)
+                dbHelper.saveTransposition(currentFilename, transpose, capo)
+            } finally {
+                dbHelper?.close()
+            }
+        }
+        runWithProgress(R.string.transposing, R.string.please_wait) {
+            val transposeDiff = transposeHalfSteps - transpose
+            val capoDiff = capoFret - capo
+            capoFret = capo
+            transposeHalfSteps = transpose
+            updateChordsInTextForTransposition(transposeDiff, capoDiff)
+            buildUpChordDisplay()
+        }
+    }
+
+    private inner class CustomWebViewClient : WebViewClient() {
+        private val taskCounter = AtomicInteger(0)
+
+        @Suppress("DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+            handler.post { loadUrl(url) }
+            return true
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) {
+                return false
+            }
+            handler.post { loadUrl(request.url.toString()) }
+            return true
+        }
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            taskCounter.incrementAndGet()
+            urlLoading(url)
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            super.onPageFinished(view, url)
+            if (url.contains("www.google.com")) {
+                urlLoaded(url)
+            } else {
+                val id = taskCounter.incrementAndGet()
+                handler.postDelayed({
+                    if (id == taskCounter.get()) {
+                        urlLoaded(url)
+                    }
+                }, PAGE_WAIT_TIME)
+            }
+        }
+    }
+
+    companion object {
+        private val log = UtilLogger(FindChordsActivity::class.java)
+        private const val PROGRESS_DIALOG_MIN_TIME = 600L
+        private val HISTORY_WINDOW = TimeUnit.SECONDS.toMillis(60L * 60 * 24 * 360)
+        private const val PAGE_WAIT_TIME = 3000L
+    }
+}

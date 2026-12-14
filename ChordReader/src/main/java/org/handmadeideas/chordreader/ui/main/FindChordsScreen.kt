@@ -1,0 +1,703 @@
+package org.handmadeideas.chordreader.ui.main
+
+import android.webkit.WebView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import org.handmadeideas.chordreader.R
+import org.handmadeideas.chordreader.chords.Chord
+import org.handmadeideas.chordreader.chords.NoteNaming
+import org.handmadeideas.chordreader.helper.ChordDictionary
+import org.handmadeideas.chordreader.helper.DialogHelper
+import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import kotlin.math.roundToInt
+
+interface FindChordsCallbacks {
+    fun onSearchTextChange(text: String)
+    fun onSearch()
+    fun onMessageClick()
+    fun onMenuSearch()
+    fun onMenuTranspose()
+    fun onMenuSave()
+    fun onMenuRefresh()
+    fun onMenuStop()
+    fun onMenuOpenFile()
+    fun onMenuEditFile()
+    fun onMenuManageFiles()
+    fun onMenuSettings()
+    fun onMenuAbout()
+    fun onDialogDismiss()
+    fun onIntroConfirmed()
+    fun onConfirmChart(text: String)
+    fun onSaveFile(filename: String)
+    fun onOverwriteFile(filename: String)
+    fun onOpenFile(filename: String)
+    fun onToggleOpenFileSort()
+    fun onDeleteFiles(checked: BooleanArray)
+    fun onDeleteAllFiles()
+    fun onConfirmDelete(checked: BooleanArray)
+    fun onTranspose(capo: Int, transpose: Int)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FindChordsScreen(
+    state: FindChordsUiState,
+    webView: WebView,
+    callbacks: FindChordsCallbacks,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    if (state.mode == MainMode.Viewing) {
+                        IconButton(onClick = callbacks::onMenuSearch) {
+                            Text("\u2315", fontSize = 22.sp)
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Text("\u22ee", fontSize = 22.sp)
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            MenuItem(state.mode == MainMode.Viewing, R.string.search_for_chords) {
+                                menuExpanded = false
+                                callbacks.onMenuSearch()
+                            }
+                            MenuItem(state.mode == MainMode.Viewing, R.string.transpose) {
+                                menuExpanded = false
+                                callbacks.onMenuTranspose()
+                            }
+                            MenuItem(state.mode == MainMode.Viewing, R.string.save_chords) {
+                                menuExpanded = false
+                                callbacks.onMenuSave()
+                            }
+                            MenuItem(state.mode == MainMode.Viewing, R.string.edit) {
+                                menuExpanded = false
+                                callbacks.onMenuEditFile()
+                            }
+                            MenuItem(state.mode == MainMode.Searching && state.loading, R.string.stop) {
+                                menuExpanded = false
+                                callbacks.onMenuStop()
+                            }
+                            MenuItem(
+                                state.mode == MainMode.Searching && state.webVisible && !state.loading,
+                                R.string.refresh,
+                            ) {
+                                menuExpanded = false
+                                callbacks.onMenuRefresh()
+                            }
+                            HorizontalDivider()
+                            MenuItem(true, R.string.open_file) {
+                                menuExpanded = false
+                                callbacks.onMenuOpenFile()
+                            }
+                            MenuItem(true, R.string.manage_saved_files) {
+                                menuExpanded = false
+                                callbacks.onMenuManageFiles()
+                            }
+                            MenuItem(true, R.string.settings) {
+                                menuExpanded = false
+                                callbacks.onMenuSettings()
+                            }
+                            MenuItem(true, R.string.about) {
+                                menuExpanded = false
+                                callbacks.onMenuAbout()
+                            }
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.mode == MainMode.Searching) {
+                if (state.webVisible) {
+                    MessageCard(state, callbacks)
+                    SearchRow(state, callbacks)
+                    AndroidView(
+                        factory = { webView },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        MessageCard(state, callbacks)
+                        SearchRow(state, callbacks)
+                    }
+                }
+            } else {
+                ChordView(state)
+            }
+        }
+    }
+
+    FindChordsDialogs(state, callbacks)
+}
+
+@Composable
+private fun MenuItem(visible: Boolean, titleRes: Int, onClick: () -> Unit) {
+    if (visible) {
+        DropdownMenuItem(
+            text = { Text(stringResource(titleRes)) },
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clickable(enabled = state.messageClickable, onClick = callbacks::onMessageClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp).heightIn(min = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.loading) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else if (state.infoVisible) {
+                Text("\u24d8", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(state.messageRes),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
+    var expanded by remember { mutableStateOf(false) }
+    val filtered = remember(state.searchText, state.suggestions) {
+        state.suggestions
+            .filter { state.searchText.isBlank() || it.contains(state.searchText, ignoreCase = true) }
+            .take(8)
+    }
+
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.searchText,
+                onValueChange = {
+                    callbacks.onSearchTextChange(it)
+                    expanded = true
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.chord_search_hint)) },
+                leadingIcon = { Text("\u2315") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
+            )
+            if (state.searchText.isNotEmpty()) {
+                IconButton(onClick = callbacks::onSearch) {
+                    Text("\u2315", fontSize = 22.sp)
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = expanded && filtered.isNotEmpty(),
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.fillMaxWidth(0.9f),
+        ) {
+            filtered.forEach { suggestion ->
+                DropdownMenuItem(
+                    text = { Text(suggestion) },
+                    onClick = {
+                        expanded = false
+                        callbacks.onSearchTextChange(suggestion)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChordView(state: FindChordsUiState) {
+    val context = LocalContext.current
+    val scheme = state.colorScheme
+    val background = scheme?.getBackgroundColor(context)?.let { Color(it) }
+        ?: MaterialTheme.colorScheme.background
+    val foreground = scheme?.getForegroundColor(context)?.let { Color(it) }
+        ?: MaterialTheme.colorScheme.onBackground
+    val linkColor = scheme?.getLinkColor(context)?.let { Color(it) }
+        ?: MaterialTheme.colorScheme.primary
+    val display = state.chordDisplay
+
+    var textOrigin by remember { mutableStateOf(Offset.Zero) }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var popup by remember { mutableStateOf<ChordPopup?>(null) }
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(background)
+            .onGloballyPositioned { rootOrigin = it.localToWindow(Offset.Zero) },
+    ) {
+        if (display != null) {
+            val annotated = remember(display, linkColor) {
+                buildAnnotatedString {
+                    append(display.text)
+                    display.chordRanges.forEachIndexed { index, range ->
+                        addStyle(
+                            SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+                            range.first,
+                            range.last + 1,
+                        )
+                        addStringAnnotation("chord", index.toString(), range.first, range.last + 1)
+                    }
+                }
+            }
+            var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+            Text(
+                text = annotated,
+                color = foreground,
+                fontFamily = FontFamily.Monospace,
+                fontSize = state.textSizeSp.sp,
+                lineHeight = (state.textSizeSp * 1.4f).sp,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+                    .onGloballyPositioned { textOrigin = it.localToWindow(Offset.Zero) }
+                    .pointerInput(annotated) {
+                        detectTapGestures { position ->
+                            val layout = layoutResult ?: return@detectTapGestures
+                            val offset = layout.getOffsetForPosition(position)
+                            val annotation = annotated
+                                .getStringAnnotations("chord", 0, annotated.length)
+                                .firstOrNull { offset >= it.start && offset <= it.end }
+                                ?: return@detectTapGestures
+                            val index = annotation.item.toIntOrNull() ?: return@detectTapGestures
+                            val range = display.chordRanges[index]
+                            val box = layout.getBoundingBox(range.first)
+                            val positionInRoot = textOrigin - rootOrigin +
+                                Offset(box.left, box.bottom)
+                            popup = ChordPopup(
+                                chord = display.chords[index],
+                                offset = positionInRoot,
+                            )
+                        }
+                    },
+                onTextLayout = { layoutResult = it },
+            )
+        }
+
+        popup?.let { current ->
+            val popupWidthPx = with(density) { 280.dp.roundToPx() }
+            val popupHeightPx = with(density) { 220.dp.roundToPx() }
+            val x = current.offset.x.roundToInt()
+                .coerceIn(0, (containerSize.width - popupWidthPx).coerceAtLeast(0))
+            val desiredY = current.offset.y.roundToInt()
+            val y = if (desiredY + popupHeightPx > containerSize.height) {
+                (desiredY - popupHeightPx).coerceAtLeast(0)
+            } else {
+                desiredY
+            }
+            Popup(
+                offset = IntOffset(x, y),
+                onDismissRequest = { popup = null },
+                properties = PopupProperties(focusable = true),
+            ) {
+                ChordPopupContent(
+                    chord = current.chord,
+                    noteNaming = state.noteNaming ?: NoteNaming.English,
+                )
+            }
+        }
+    }
+}
+
+private data class ChordPopup(val chord: Chord, val offset: Offset)
+
+@Composable
+private fun ChordPopupContent(chord: Chord, noteNaming: NoteNaming) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+        modifier = Modifier.width(280.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = chord.toPrintableString(noteNaming),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = guitarChordText(chord),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+            )
+        }
+    }
+}
+
+@Composable
+private fun guitarChordText(chord: Chord): String {
+    val guitarChords = ChordDictionary.getGuitarChordsForChord(chord)
+    return when (guitarChords.size) {
+        0 -> stringResource(R.string.no_guitar_chord_available)
+        1 -> guitarChords[0]
+        else -> guitarChords.mapIndexed { index, value ->
+            "${stringResource(R.string.variation)} ${index + 1}: $value"
+        }.joinToString("\n")
+    }
+}
+
+@Composable
+private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
+    when (val dialog = state.dialog) {
+        is MainDialog.Intro -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.first_run_title)) },
+            text = {
+                Text(
+                    text = dialog.message,
+                    modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = callbacks::onIntroConfirmed) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+
+        is MainDialog.ConfirmChart -> {
+            var text by remember(dialog) { mutableStateOf(dialog.text) }
+            AlertDialog(
+                onDismissRequest = callbacks::onDialogDismiss,
+                title = {
+                    Text(stringResource(if (dialog.editMode) R.string.edit_chords else R.string.confirm_chordchart))
+                },
+                text = {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                        minLines = 8,
+                        maxLines = 12,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { callbacks.onConfirmChart(text) }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        is MainDialog.SaveFile -> {
+            var text by remember(dialog) { mutableStateOf(dialog.suggestedName) }
+            AlertDialog(
+                onDismissRequest = callbacks::onDialogDismiss,
+                title = { Text(stringResource(R.string.save_file)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.enter_filename))
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { callbacks.onSaveFile(text) }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        is MainDialog.OverwriteFile -> AlertDialog(
+            onDismissRequest = callbacks::onDialogDismiss,
+            title = { Text(stringResource(R.string.overwrite_file_title)) },
+            text = { Text(stringResource(R.string.overwrite_file)) },
+            confirmButton = {
+                TextButton(onClick = { callbacks.onOverwriteFile(dialog.filename) }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = callbacks::onDialogDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+
+        is MainDialog.OpenFile -> AlertDialog(
+            onDismissRequest = callbacks::onDialogDismiss,
+            title = { Text(stringResource(R.string.open_file)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                    itemsIndexed(dialog.filenames) { index, filename ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = index == dialog.selected,
+                                    onClick = { callbacks.onOpenFile(filename) },
+                                )
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = index == dialog.selected, onClick = null)
+                            Text(filename, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = callbacks::onToggleOpenFileSort) {
+                    Text(
+                        stringResource(
+                            if (dialog.sortedByDate) R.string.sort_az else R.string.sort_by_date
+                        )
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = callbacks::onDialogDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+
+        is MainDialog.DeleteFiles -> {
+            var checked by remember(dialog) { mutableStateOf(dialog.checked.copyOf()) }
+            AlertDialog(
+                onDismissRequest = callbacks::onDialogDismiss,
+                title = { Text(stringResource(R.string.manage_saved_files)) },
+                text = {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(onClick = callbacks::onDeleteAllFiles) {
+                                Text(stringResource(R.string.delete_all))
+                            }
+                        }
+                        Text(stringResource(R.string.select_files_to_delete))
+                        LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                            itemsIndexed(dialog.filenames) { index, filename ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            checked = checked.copyOf().also { it[index] = !it[index] }
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = checked[index],
+                                        onCheckedChange = {
+                                            checked = checked.copyOf().also { arr -> arr[index] = it }
+                                        },
+                                    )
+                                    Text(filename, modifier = Modifier.padding(start = 8.dp))
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { callbacks.onDeleteFiles(checked) }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        is MainDialog.ConfirmDelete -> {
+            val count = dialog.checked.count { it }
+            AlertDialog(
+                onDismissRequest = callbacks::onDialogDismiss,
+                title = { Text(stringResource(R.string.delete_saved_file)) },
+                text = { Text(stringResource(R.string.are_you_sure, count)) },
+                confirmButton = {
+                    TextButton(onClick = { callbacks.onConfirmDelete(dialog.checked) }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        is MainDialog.Transpose -> {
+            var transpose by remember(dialog) { mutableStateOf(dialog.transpose) }
+            var capo by remember(dialog) { mutableStateOf(dialog.capo) }
+            AlertDialog(
+                onDismissRequest = callbacks::onDialogDismiss,
+                title = { Text(stringResource(R.string.transpose)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.transpose_title), style = MaterialTheme.typography.titleSmall)
+                        Slider(
+                            value = transpose.toFloat(),
+                            onValueChange = { transpose = it.roundToInt() },
+                            valueRange = DialogHelper.TRANSPOSE_MIN.toFloat()..DialogHelper.TRANSPOSE_MAX.toFloat(),
+                            steps = DialogHelper.TRANSPOSE_MAX - DialogHelper.TRANSPOSE_MIN - 1,
+                        )
+                        Text(formatSigned(transpose), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.capo_title), style = MaterialTheme.typography.titleSmall)
+                        Slider(
+                            value = capo.toFloat(),
+                            onValueChange = { capo = it.roundToInt() },
+                            valueRange = DialogHelper.CAPO_MIN.toFloat()..DialogHelper.CAPO_MAX.toFloat(),
+                            steps = DialogHelper.CAPO_MAX - DialogHelper.CAPO_MIN - 1,
+                        )
+                        Text(formatSigned(capo), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { callbacks.onTranspose(capo, transpose) }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        null -> Unit
+    }
+
+    state.progress?.let { progress ->
+        Dialog(onDismissRequest = {}) {
+            Surface(shape = MaterialTheme.shapes.medium, tonalElevation = 6.dp) {
+                Column(
+                    Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(progress.titleRes), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(progress.messageRes), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+private fun formatSigned(value: Int): String = if (value > 0) "+$value" else value.toString()
