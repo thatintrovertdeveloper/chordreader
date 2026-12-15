@@ -43,7 +43,7 @@ Used on Android phones and tablets during practice, rehearsal, and performance, 
 
 ## Evidence on Hand
 
-- Source code under `ChordReader/src/main/java/org/handmadeideas/chordreader/` and resources under `ChordReader/src/main/res/`.
+- Source code under `ChordReader/src/main/java/com/rotsenacob/materialchordreader/` and resources under `ChordReader/src/main/res/`.
 - `README.md` — product description, build/run instructions, credits, license.
 - `ChordReader/src/main/res/raw/about_body.htm` — original credits and changelog.
 - Unit tests under `ChordReader/src/test/java/` covering chord regex parsing and note naming.

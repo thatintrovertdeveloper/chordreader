@@ -6,7 +6,7 @@
 				 android:allowBackup="false"
 				 android:theme="@style/Theme.ChordReader.NoActionBar">
 	
-		<activity android:name="org.handmadeideas.chordreader.FindChordsActivity" android:label="@string/app_name"
+		<activity android:name="com.rotsenacob.materialchordreader.FindChordsActivity" android:label="@string/app_name"
 				  android:exported="true"
 				  android:resizeableActivity="true"
 				  android:windowSoftInputMode="stateAlwaysHidden|adjustResize">
@@ -17,10 +17,10 @@
 			
 		</activity>
 
-		<activity android:name="org.handmadeideas.chordreader.AboutActivity" android:label="@string/about_chord_reader"
+		<activity android:name="com.rotsenacob.materialchordreader.AboutActivity" android:label="@string/about_chord_reader"
 				  android:theme="@style/Theme.ChordReader.NoActionBar" />
 		
-		<activity android:name="org.handmadeideas.chordreader.SettingsActivity" android:label="@string/settings"
+		<activity android:name="com.rotsenacob.materialchordreader.SettingsActivity" android:label="@string/settings"
 				  android:theme="@style/Theme.ChordReader.NoActionBar" />
 
 	</application>

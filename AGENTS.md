@@ -8,9 +8,9 @@ The UI is Kotlin with Jetpack Compose and Material 3. Chord parsing, the domain 
 
 ## Architecture & Data Flow
 
-Single-module app: Gradle `:app` maps to the `ChordReader/` directory (`settings.gradle.kts`). Namespace and applicationId: `org.handmadeideas.chordreader`.
+Single-module app: Gradle `:app` maps to the `ChordReader/` directory (`settings.gradle.kts`). Namespace and applicationId: `com.rotsenacob.materialchordreader`.
 
-Package layout under `ChordReader/src/main/java/org/handmadeideas/chordreader/`:
+Package layout under `ChordReader/src/main/java/com/rotsenacob/materialchordreader/`:
 
 | Package | Purpose |
 |---|---|
@@ -46,9 +46,9 @@ ChordReader/
   proguard-rules.pro
   src/main/
     AndroidManifest.xml
-    java/org/handmadeideas/chordreader/   # production code (Kotlin UI + Java core)
+    java/com/rotsenacob/materialchordreader/   # production code (Kotlin UI + Java core)
     res/                                 # themes, colors, strings, raw chord data
-  src/test/java/org/handmadeideas/chordreader/test/   # JUnit 4 unit tests
+  src/test/java/com/rotsenacob/materialchordreader/test/   # JUnit 4 unit tests
 gradle/libs.versions.toml                # version catalog
 settings.gradle.kts                     # repositories + module mapping
 ```
@@ -71,7 +71,7 @@ Run on a device/emulator:
 
 ```bash
 adb install -r ChordReader/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.handmadeideas.chordreader/.FindChordsActivity
+adb shell am start -n com.rotsenacob.materialchordreader/.FindChordsActivity
 ```
 
 No custom Gradle tasks, scripts, hooks, or CI exist. Do not run `clean` as a verification step.
@@ -131,7 +131,7 @@ No custom Gradle tasks, scripts, hooks, or CI exist. Do not run `clean` as a ver
   - `RegexTest.java` (13) — chord parsing aliases, slash chords, sus/add/7/9/11/13/6/power chords, `containsLineWithChords`.
   - `NoteNamingsTest.java` (3) — English, Northern European, Southern European note naming.
   - `FilteringTest.java` (1) — free-text chord counting heuristics.
-- Test conventions: package `org.handmadeideas.chordreader.test`, class names `*Test`, methods `testX`, private helpers (`testRegex`, `testNumChords`) around `assertEquals`.
+- Test conventions: package `com.rotsenacob.materialchordreader.test`, class names `*Test`, methods `testX`, private helpers (`testRegex`, `testNumChords`) around `assertEquals`.
 - Chord logic must stay free of Android framework calls: `android.jar` stubs throw in local tests (`returnDefaultValues` is not enabled).
 - Known gaps: transposition, `StringUtil`, `ChordDictionary`, `WebPageExtractionHelper`, `SaveFileHelper`, DB helpers, parser edge cases (null/empty input, mixed case, offset correctness), and all Compose UI / activity behavior.
 - Lint currently has no errors. Fix lint errors before adding a baseline.

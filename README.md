@@ -13,7 +13,7 @@ Requirements: JDK 17 or newer, Android SDK 36, and `ANDROID_HOME` / `ANDROID_SDK
 ```bash
 ./gradlew :app:assembleDebug
 adb install -r ChordReader/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.handmadeideas.chordreader/.FindChordsActivity
+adb shell am start -n com.rotsenacob.materialchordreader/.FindChordsActivity
 ```
 
 Run the unit tests:

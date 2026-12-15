@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "org.handmadeideas.chordreader"
+    namespace = "com.rotsenacob.materialchordreader"
     compileSdk = 36
 
     defaultConfig {
