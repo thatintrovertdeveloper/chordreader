@@ -30,7 +30,7 @@ Used on Android phones and tablets during practice, rehearsal, and performance, 
 - Site-specific extraction is brittle and expected to keep working with ultimate-guitar.com; unknown sites fall back to heuristics and a user-confirmed editable text dialog.
 - Chord parsing happens on a background thread and produces highlighted, tappable chord ranges. Chords open a fingering popup with multiple variations.
 - Transpose (half-steps) and capo are per-chart and persisted with the saved chart.
-- Saved charts live in app-private storage (`getExternalFilesDir` or internal fallback); public-storage paths are not used.
+- Saved charts live in app-private internal storage (`getFilesDir()/chord_reader`); legacy external-files charts are migrated once, and public-storage paths are not used.
 - Settings: text size (XS–XL), color scheme (Dark, Light, Android), note naming (English A/B/C, Northern European A/H/C, Southern European Do/Re/Mi), search engine, reset introduction.
 - Free and open source, no ads. Fork lineage: Nolan Lawson's original ChordReader, then Marcel Klehr's fork, updated for current Android versions. License WTFPL.
 - Terminology in the product: chord chart, tablature, transpose, capo, note naming, fingering, variation, saved files.

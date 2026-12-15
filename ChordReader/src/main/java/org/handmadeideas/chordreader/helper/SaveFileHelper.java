@@ -23,25 +23,27 @@ import java.util.List;
 public class SaveFileHelper {
 
 	private static final UtilLogger log = new UtilLogger(SaveFileHelper.class);
+	private static final String BASE_DIR_NAME = "chord_reader";
 
 	public static boolean checkStorageExists(Context context) {
 		return getBaseDirectory(context).isDirectory();
 	}
 
 	public static boolean fileExists(Context context, String filename) {
-		return new File(getBaseDirectory(context), filename).exists();
+		File file = resolveFile(context, filename);
+		return file != null && file.exists();
 	}
 
 	public static void deleteFile(Context context, String filename) {
-		File file = new File(getBaseDirectory(context), filename);
-		if (file.exists() && !file.delete()) {
+		File file = resolveFile(context, filename);
+		if (file != null && file.exists() && !file.delete()) {
 			log.e("couldn't delete file: %s", filename);
 		}
 	}
 
 	public static Date getLastModifiedDate(Context context, String filename) {
-		File file = new File(getBaseDirectory(context), filename);
-		if (file.exists()) {
+		File file = resolveFile(context, filename);
+		if (file != null && file.exists()) {
 			return new Date(file.lastModified());
 		}
 		log.e("file last modified date not found: %s", filename);
@@ -75,7 +77,10 @@ public class SaveFileHelper {
 	}
 
 	public static String openFile(Context context, String filename) {
-		File file = new File(getBaseDirectory(context), filename);
+		File file = resolveFile(context, filename);
+		if (file == null) {
+			return "";
+		}
 		StringBuilder result = new StringBuilder();
 		BufferedReader reader = null;
 		try {
@@ -99,7 +104,10 @@ public class SaveFileHelper {
 	}
 
 	public static boolean saveFile(Context context, String filetext, String filename) {
-		File newFile = new File(getBaseDirectory(context), filename);
+		File newFile = resolveFile(context, filename);
+		if (newFile == null) {
+			return false;
+		}
 		PrintStream out = null;
 		try {
 			// specifying 8192 gets rid of an annoying warning message
@@ -116,15 +124,98 @@ public class SaveFileHelper {
 		return true;
 	}
 
-	private static File getBaseDirectory(Context context) {
-		File root = context.getExternalFilesDir(null);
-		if (root == null) {
-			root = context.getFilesDir();
+	/**
+	 * Resolve a filename inside the private storage directory, rejecting any path
+	 * that escapes it (traversal, absolute paths, or symlinks).
+	 */
+	private static File resolveFile(Context context, String filename) {
+		if (filename == null || filename.isEmpty()) {
+			return null;
 		}
-		File baseDir = new File(root, "chord_reader");
+		File baseDir = getBaseDirectory(context);
+		File file = new File(baseDir, filename);
+		try {
+			String basePath = baseDir.getCanonicalPath();
+			String filePath = file.getCanonicalPath();
+			if (filePath.startsWith(basePath + File.separator)) {
+				return file;
+			}
+			log.e("file path escapes storage directory: %s", filename);
+		} catch (IOException e) {
+			log.e(e, "couldn't resolve canonical file path");
+		}
+		return null;
+	}
+
+	private static synchronized File getBaseDirectory(Context context) {
+		File baseDir = new File(context.getFilesDir(), BASE_DIR_NAME);
 		if (!baseDir.exists()) {
 			baseDir.mkdirs();
+			migrateLegacyFiles(context, baseDir);
 		}
 		return baseDir;
+	}
+
+	/**
+	 * Move charts saved by older versions out of the app's external files directory,
+	 * which is readable by other apps on older Android releases.
+	 */
+	private static void migrateLegacyFiles(Context context, File baseDir) {
+		File legacyRoot = context.getExternalFilesDir(null);
+		if (legacyRoot == null) {
+			return;
+		}
+		File[] files = new File(legacyRoot, BASE_DIR_NAME).listFiles();
+		if (files == null) {
+			return;
+		}
+		for (File source : files) {
+			if (!source.isFile()) {
+				continue;
+			}
+			File destination = new File(baseDir, source.getName());
+			if (destination.exists()) {
+				continue;
+			}
+			if (copyFile(source, destination) && !source.delete()) {
+				log.e("couldn't delete legacy file: %s", source.getName());
+			}
+		}
+	}
+
+	private static boolean copyFile(File source, File destination) {
+		FileInputStream in = null;
+		FileOutputStream out = null;
+		try {
+			in = new FileInputStream(source);
+			out = new FileOutputStream(destination, false);
+			byte[] buffer = new byte[8192];
+			int read;
+			while ((read = in.read(buffer)) != -1) {
+				out.write(buffer, 0, read);
+			}
+			out.flush();
+			destination.setLastModified(source.lastModified());
+			return true;
+		} catch (IOException ex) {
+			log.e(ex, "couldn't migrate file: %s", source.getName());
+			destination.delete();
+			return false;
+		} finally {
+			if (out != null) {
+				try {
+					out.close();
+				} catch (IOException e) {
+					log.e(e, "couldn't close output stream");
+				}
+			}
+			if (in != null) {
+				try {
+					in.close();
+				} catch (IOException e) {
+					log.e(e, "couldn't close input stream");
+				}
+			}
+		}
 	}
 }

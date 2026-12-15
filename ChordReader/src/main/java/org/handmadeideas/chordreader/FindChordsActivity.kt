@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,8 +16,8 @@ import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import android.view.Menu
 import android.view.inputmethod.InputMethodManager
-import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -56,6 +57,8 @@ import org.handmadeideas.chordreader.ui.main.MainMode
 import org.handmadeideas.chordreader.ui.main.ProgressState
 import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
 import org.handmadeideas.chordreader.util.UtilLogger
+import org.json.JSONException
+import org.json.JSONTokener
 import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
@@ -66,6 +69,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private lateinit var webView: WebView
     private lateinit var wakeLock: PowerManager.WakeLock
     private val handler = Handler(Looper.getMainLooper())
+    private val htmlRequestCounter = AtomicInteger(0)
     private val searchFocusRequester = FocusRequester()
 
     private var chordWebpage: ChordWebpage? = null
@@ -282,7 +286,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             uiState.webVisible = savedInstanceState.getBoolean(KEY_WEB_VISIBLE, false)
             val savedUrl = savedInstanceState.getString(KEY_WEB_URL)
             if (uiState.webVisible && savedUrl != null) {
-                webView.loadUrl(savedUrl)
+                loadUrl(savedUrl)
             }
         }
         if (savedInstanceState.getBoolean(KEY_INTRO_VISIBLE, false)) {
@@ -302,11 +306,16 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         wakeLock.acquire()
     }
 
+    @Suppress("DEPRECATION")
     private fun setUpWebView() {
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webViewClient = CustomWebViewClient()
-            addJavascriptInterface(this@FindChordsActivity, "HTMLOUT")
         }
     }
 
@@ -389,21 +398,34 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         }
     }
 
-    // JS bridge
-
-    @JavascriptInterface
-    fun showHTML(html: String?) {
-        this.html = html
-        handler.post { urlAndHtmlLoaded() }
-    }
+    // HTML extraction
 
     private fun getHtmlFromWebView() {
-        webView.loadUrl(
-            "javascript:(function(){" +
+        val requestId = htmlRequestCounter.incrementAndGet()
+        val script =
+            "(function(){" +
                 "var h=document.getElementsByTagName('html')[0];" +
-                "window.HTMLOUT.showHTML(h?'<head>'+h.innerHTML+'</head>':'');" +
-                "})();",
-        )
+                "return h?'<head>'+h.innerHTML+'</head>':'';" +
+                "})();"
+        webView.evaluateJavascript(script) { result ->
+            if (requestId != htmlRequestCounter.get()) {
+                return@evaluateJavascript
+            }
+            html = decodeJavascriptString(result)
+            urlAndHtmlLoaded()
+        }
+    }
+
+    private fun decodeJavascriptString(result: String?): String {
+        if (result.isNullOrEmpty() || result == "null") {
+            return ""
+        }
+        return try {
+            JSONTokener(result).nextValue() as? String ?: ""
+        } catch (e: JSONException) {
+            log.e(e, "couldn't decode javascript result")
+            ""
+        }
     }
 
     private fun urlLoading(url: String) {
@@ -424,35 +446,64 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         uiState.infoVisible = true
         uiState.webVisible = true
 
-        val found = if (chordWebpage != null) {
-            checkHtmlOfKnownWebpage()
-        } else {
-            checkHtmlOfUnknownWebpage()
-        }
-        uiState.messageRes = if (found) R.string.chords_found else R.string.find_chords_second_message
-        uiState.messageClickable = true
+        val requestId = htmlRequestCounter.get()
+        val page = chordWebpage
+        val pageUrl = url
+        val pageHtml = html.orEmpty()
+        val naming = noteNaming()
+        Thread {
+            val found = if (page != null) {
+                checkHtmlOfKnownWebpage(page, pageHtml, naming)
+            } else {
+                checkHtmlOfUnknownWebpage(pageUrl, pageHtml, naming)
+            }
+            runOnUiThread {
+                if (requestId != htmlRequestCounter.get()) {
+                    return@runOnUiThread
+                }
+                uiState.messageRes =
+                    if (found) R.string.chords_found else R.string.find_chords_second_message
+                uiState.messageClickable = true
+            }
+        }.start()
     }
 
-    private fun checkHtmlOfUnknownWebpage(): Boolean {
-        if (SearchEngine.isSearchResultsUrl(url)) {
+    private fun checkHtmlOfUnknownWebpage(
+        pageUrl: String?,
+        pageHtml: String,
+        naming: NoteNaming,
+    ): Boolean {
+        if (SearchEngine.isSearchResultsUrl(pageUrl)) {
             return false
         }
-        val text = WebPageExtractionHelper.convertHtmlToText(html.orEmpty())
-        return ChordParser.containsLineWithChords(text, noteNaming())
+        val text = WebPageExtractionHelper.convertHtmlToText(pageHtml)
+        return ChordParser.containsLineWithChords(text, naming)
     }
 
-    private fun checkHtmlOfKnownWebpage(): Boolean {
-        val page = chordWebpage ?: return false
-        val chordChart = WebPageExtractionHelper.extractChordChart(page, html.orEmpty(), noteNaming())
+    private fun checkHtmlOfKnownWebpage(
+        page: ChordWebpage,
+        pageHtml: String,
+        naming: NoteNaming,
+    ): Boolean {
+        val chordChart = WebPageExtractionHelper.extractChordChart(page, pageHtml, naming)
             ?: return false
-        return ChordParser.containsLineWithChords(chordChart, noteNaming())
+        return ChordParser.containsLineWithChords(chordChart, naming)
     }
 
     private fun findKnownWebpage(url: String): ChordWebpage? =
         if (url.contains("chordie.com")) ChordWebpage.Chordie else null
 
     private fun loadUrl(url: String) {
-        webView.loadUrl(url)
+        if (isAllowedUrl(url)) {
+            webView.loadUrl(url)
+        } else {
+            log.w("blocked unsupported URL scheme: %s", url)
+        }
+    }
+
+    private fun isAllowedUrl(url: String): Boolean {
+        val scheme = Uri.parse(url).scheme?.lowercase() ?: return false
+        return scheme == "http" || scheme == "https"
     }
 
     private fun performSearch() {
@@ -485,13 +536,23 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     private fun analyzeHtml() {
         val page = chordWebpage
-        chordText = if (page != null) {
-            WebPageExtractionHelper.extractChordChart(page, html.orEmpty(), noteNaming())
-        } else {
-            WebPageExtractionHelper.extractLikelyChordChart(html.orEmpty(), noteNaming())
-                ?: WebPageExtractionHelper.convertHtmlToText(html.orEmpty())
-        }
-        showConfirmChordchartDialog(false)
+        val pageHtml = html.orEmpty()
+        val naming = noteNaming()
+        Thread {
+            val extracted = if (page != null) {
+                WebPageExtractionHelper.extractChordChart(page, pageHtml, naming)
+            } else {
+                WebPageExtractionHelper.extractLikelyChordChart(pageHtml, naming)
+                    ?: WebPageExtractionHelper.convertHtmlToText(pageHtml)
+            }
+            runOnUiThread {
+                if (uiState.mode != MainMode.Searching) {
+                    return@runOnUiThread
+                }
+                chordText = extracted
+                showConfirmChordchartDialog(false)
+            }
+        }.start()
     }
 
     private fun showConfirmChordchartDialog(editMode: Boolean) {

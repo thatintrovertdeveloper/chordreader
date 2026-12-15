@@ -36,7 +36,7 @@ Data flow:
 Persistence specifics:
 
 - DB `chord_reader.db`, version 1, tables `Queries(_id, query, timestamp)` and `Transpositions(_id, filename, transpose, capo)`. All access is `synchronized (ChordReaderDBHelper.class)`. Bump `DB_VERSION` and `onUpgrade` on schema changes; always `close()` helper instances.
-- Saved charts live under `context.getExternalFilesDir(null)/chord_reader` (fallback `context.getFilesDir()`), accessed through `SaveFileHelper` methods that take a `Context`. Do not reintroduce public-storage paths; scoped storage blocks them on modern targetSdk levels.
+- Saved charts live under `context.getFilesDir()/chord_reader` (legacy charts in `getExternalFilesDir(null)/chord_reader` are migrated once), accessed through `SaveFileHelper` methods that take a `Context`. Do not reintroduce public-storage or shared external-storage paths.
 
 ## Key Directories
 
