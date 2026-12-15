@@ -103,6 +103,39 @@ public class SaveFileHelper {
 		return result.toString();
 	}
 
+	/**
+	 * Read a chart without normalizing line endings. Returns {@code null} if the
+	 * file is missing or cannot be read.
+	 */
+	public static String readFileContents(Context context, String filename) {
+		File file = resolveFile(context, filename);
+		if (file == null || !file.isFile()) {
+			return null;
+		}
+		StringBuilder result = new StringBuilder();
+		BufferedReader reader = null;
+		try {
+			reader = new BufferedReader(new InputStreamReader(new FileInputStream(file)));
+			char[] buffer = new char[4096];
+			int charsRead;
+			while ((charsRead = reader.read(buffer)) != -1) {
+				result.append(buffer, 0, charsRead);
+			}
+			return result.toString();
+		} catch (IOException ex) {
+			log.e(ex, "couldn't read file");
+			return null;
+		} finally {
+			if (reader != null) {
+				try {
+					reader.close();
+				} catch (IOException e) {
+					log.e(e, "couldn't close buffered reader");
+				}
+			}
+		}
+	}
+
 	public static boolean saveFile(Context context, String filetext, String filename) {
 		File newFile = resolveFile(context, filename);
 		if (newFile == null) {
@@ -113,6 +146,10 @@ public class SaveFileHelper {
 			// specifying 8192 gets rid of an annoying warning message
 			out = new PrintStream(new BufferedOutputStream(new FileOutputStream(newFile, false), 8192));
 			out.print(filetext);
+			if (out.checkError()) {
+				log.e("couldn't write file: %s", filename);
+				return false;
+			}
 		} catch (FileNotFoundException ex) {
 			log.e(ex, "unexpected exception");
 			return false;

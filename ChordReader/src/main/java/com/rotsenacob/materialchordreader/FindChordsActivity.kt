@@ -810,11 +810,21 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         return exists
     }
 
-    private fun showSnackbar(resId: Int, arg: String? = null) {
+    private fun showSnackbar(
+        resId: Int,
+        arg: String? = null,
+        actionLabelRes: Int? = null,
+        deletedFiles: List<Pair<String, String>>? = null,
+    ) {
+        val id = snackbarCounter.incrementAndGet().toLong()
+        if (deletedFiles != null) {
+            uiState.pendingDeletedFiles = uiState.pendingDeletedFiles + (id to deletedFiles)
+        }
         uiState.snackbarEvent = SnackbarEvent(
-            id = snackbarCounter.incrementAndGet().toLong(),
+            id = id,
             messageRes = resId,
             messageArg = arg,
+            actionLabelRes = actionLabelRes,
         )
     }
 
@@ -962,17 +972,54 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onConfirmDelete(checked: BooleanArray) {
         val current = uiState.dialog as? MainDialog.ConfirmDelete ?: return
-        var count = 0
+        val deletedFiles = mutableListOf<Pair<String, String>>()
+        var deleteFailed = false
         checked.forEachIndexed { index, isChecked ->
             if (isChecked) {
-                SaveFileHelper.deleteFile(this, current.filenames[index])
-                count++
+                val filename = current.filenames.getOrNull(index) ?: return@forEachIndexed
+                val contents = SaveFileHelper.readFileContents(this, filename)
+                if (contents == null) {
+                    deleteFailed = true
+                    return@forEachIndexed
+                }
+                SaveFileHelper.deleteFile(this, filename)
+                if (SaveFileHelper.fileExists(this, filename)) {
+                    deleteFailed = true
+                } else {
+                    deletedFiles.add(filename to contents)
+                }
             }
         }
-        if (count > 0) {
-            showSnackbar(R.string.files_deleted, count.toString())
-        }
         uiState.dialog = null
+        when {
+            deletedFiles.isNotEmpty() -> showSnackbar(
+                resId = if (deleteFailed) R.string.files_deleted_with_errors else R.string.files_deleted,
+                arg = deletedFiles.size.toString(),
+                actionLabelRes = R.string.undo,
+                deletedFiles = deletedFiles,
+            )
+            deleteFailed -> showSnackbar(R.string.files_delete_failed)
+        }
+    }
+
+    override fun onSnackbarResult(id: Long, actionPerformed: Boolean) {
+        val deletedFiles = uiState.pendingDeletedFiles[id] ?: return
+        uiState.pendingDeletedFiles = uiState.pendingDeletedFiles - id
+        if (!actionPerformed) return
+
+        var restoredCount = 0
+        deletedFiles.forEach { (filename, contents) ->
+            if (!SaveFileHelper.fileExists(this, filename) &&
+                SaveFileHelper.saveFile(this, contents, filename)
+            ) {
+                restoredCount++
+            }
+        }
+        if (restoredCount == deletedFiles.size) {
+            showSnackbar(R.string.files_restored, restoredCount.toString())
+        } else {
+            showSnackbar(R.string.files_restore_failed)
+        }
     }
 
     override fun onTranspose(capo: Int, transpose: Int) {

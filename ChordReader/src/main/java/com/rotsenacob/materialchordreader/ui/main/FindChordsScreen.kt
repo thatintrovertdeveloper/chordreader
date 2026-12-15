@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -112,6 +114,8 @@ import kotlin.math.roundToInt
 /** Highest text-size index (XS=0 … XL=4); matches PreferenceHelper's five sizes. */
 private const val TEXT_SIZE_MAX_INDEX = 4
 
+private enum class OverflowSubmenu { Chart, Files, App }
+
 interface FindChordsCallbacks {
     fun onSearchTextChange(text: String)
     fun onSearchEngineChange(engine: SearchEngine)
@@ -142,6 +146,7 @@ interface FindChordsCallbacks {
     fun onDeleteFiles(checked: BooleanArray)
     fun onDeleteAllFiles()
     fun onConfirmDelete(checked: BooleanArray)
+    fun onSnackbarResult(id: Long, actionPerformed: Boolean)
     fun onTranspose(capo: Int, transpose: Int)
 }
 
@@ -154,11 +159,11 @@ fun FindChordsScreen(
     callbacks: FindChordsCallbacks,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var activeSubmenu by remember { mutableStateOf<OverflowSubmenu?>(null) }
     val searchLabel = stringResource(R.string.search_for_chords)
     val moreOptionsLabel = stringResource(R.string.more_options)
     val widthClass = rememberWindowWidthClass()
     val snackbarHostState = remember { SnackbarHostState() }
-    val currentSnackbarEvent by rememberUpdatedState(state.snackbarEvent)
     val snackbarResources = LocalResources.current
     LaunchedEffect(state.snackbarEvent) {
         val event = state.snackbarEvent ?: return@LaunchedEffect
@@ -167,9 +172,21 @@ fun FindChordsScreen(
         } else {
             snackbarResources.getString(event.messageRes)
         }
-        snackbarHostState.showSnackbar(message)
-        if (currentSnackbarEvent?.id == event.id) {
-            state.snackbarEvent = null
+        val actionLabel = event.actionLabelRes?.let { snackbarResources.getString(it) }
+        var actionPerformed = false
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = actionLabel,
+                withDismissAction = actionLabel != null,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            actionPerformed = result == SnackbarResult.ActionPerformed
+        } finally {
+            callbacks.onSnackbarResult(event.id, actionPerformed)
+            if (state.snackbarEvent?.id == event.id) {
+                state.snackbarEvent = null
+            }
         }
     }
 
@@ -204,55 +221,86 @@ fun FindChordsScreen(
                     Box {
                         TooltipIconButton(
                             label = moreOptionsLabel,
-                            onClick = { menuExpanded = true },
+                            onClick = {
+                                menuExpanded = true
+                                activeSubmenu = null
+                            },
                         ) {
                             Icon(Icons.Filled.MoreVert, contentDescription = null)
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
+                            onDismissRequest = {
+                                menuExpanded = false
+                                activeSubmenu = null
+                            },
                         ) {
-                            MenuItem(state.mode == MainMode.Viewing, R.string.edit) {
-                                menuExpanded = false
-                                callbacks.onMenuEditFile()
+                            if (state.mode == MainMode.Viewing) {
+                                NestedMenuItem(
+                                    titleRes = R.string.chart_tools,
+                                    expanded = activeSubmenu == OverflowSubmenu.Chart,
+                                    onClick = { activeSubmenu = OverflowSubmenu.Chart },
+                                    onDismissRequest = { activeSubmenu = null },
+                                ) {
+                                    MenuItem(true, R.string.edit) {
+                                        menuExpanded = false
+                                        activeSubmenu = null
+                                        callbacks.onMenuEditFile()
+                                    }
+                                    MenuItem(state.textSizeIndex > 0, R.string.decrease_text_size) {
+                                        menuExpanded = false
+                                        activeSubmenu = null
+                                        callbacks.onDecreaseTextSize()
+                                    }
+                                    MenuItem(state.textSizeIndex < TEXT_SIZE_MAX_INDEX, R.string.increase_text_size) {
+                                        menuExpanded = false
+                                        activeSubmenu = null
+                                        callbacks.onIncreaseTextSize()
+                                    }
+                                }
                             }
-                            MenuItem(
-                                visible = state.mode == MainMode.Viewing && state.textSizeIndex > 0,
-                                titleRes = R.string.decrease_text_size,
+                            if (state.mode == MainMode.Searching && state.webVisible && !state.loading) {
+                                MenuItem(true, R.string.refresh) {
+                                    menuExpanded = false
+                                    callbacks.onMenuRefresh()
+                                }
+                            }
+                            if (state.mode == MainMode.Searching && state.webVisible && !state.loading) {
+                                HorizontalDivider()
+                            }
+                            NestedMenuItem(
+                                titleRes = R.string.files,
+                                expanded = activeSubmenu == OverflowSubmenu.Files,
+                                onClick = { activeSubmenu = OverflowSubmenu.Files },
+                                onDismissRequest = { activeSubmenu = null },
                             ) {
-                                menuExpanded = false
-                                callbacks.onDecreaseTextSize()
+                                MenuItem(true, R.string.open_file) {
+                                    menuExpanded = false
+                                    activeSubmenu = null
+                                    callbacks.onMenuOpenFile()
+                                }
+                                MenuItem(true, R.string.manage_saved_files) {
+                                    menuExpanded = false
+                                    activeSubmenu = null
+                                    callbacks.onMenuManageFiles()
+                                }
                             }
-                            MenuItem(
-                                visible = state.mode == MainMode.Viewing && state.textSizeIndex < TEXT_SIZE_MAX_INDEX,
-                                titleRes = R.string.increase_text_size,
+                            NestedMenuItem(
+                                titleRes = R.string.app_options,
+                                expanded = activeSubmenu == OverflowSubmenu.App,
+                                onClick = { activeSubmenu = OverflowSubmenu.App },
+                                onDismissRequest = { activeSubmenu = null },
                             ) {
-                                menuExpanded = false
-                                callbacks.onIncreaseTextSize()
-                            }
-                            MenuItem(
-                                state.mode == MainMode.Searching && state.webVisible && !state.loading,
-                                R.string.refresh,
-                            ) {
-                                menuExpanded = false
-                                callbacks.onMenuRefresh()
-                            }
-                            HorizontalDivider()
-                            MenuItem(true, R.string.open_file) {
-                                menuExpanded = false
-                                callbacks.onMenuOpenFile()
-                            }
-                            MenuItem(true, R.string.manage_saved_files) {
-                                menuExpanded = false
-                                callbacks.onMenuManageFiles()
-                            }
-                            MenuItem(true, R.string.settings) {
-                                menuExpanded = false
-                                callbacks.onMenuSettings()
-                            }
-                            MenuItem(true, R.string.about) {
-                                menuExpanded = false
-                                callbacks.onMenuAbout()
+                                MenuItem(true, R.string.settings) {
+                                    menuExpanded = false
+                                    activeSubmenu = null
+                                    callbacks.onMenuSettings()
+                                }
+                                MenuItem(true, R.string.about) {
+                                    menuExpanded = false
+                                    activeSubmenu = null
+                                    callbacks.onMenuAbout()
+                                }
                             }
                         }
                     }
@@ -308,6 +356,28 @@ private fun MenuItem(visible: Boolean, titleRes: Int, onClick: () -> Unit) {
         DropdownMenuItem(
             text = { Text(stringResource(titleRes)) },
             onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun NestedMenuItem(
+    titleRes: Int,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box {
+        DropdownMenuItem(
+            text = { Text(stringResource(titleRes)) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            onClick = onClick,
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            content = content,
         )
     }
 }
@@ -834,21 +904,23 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                         }
                         LazyColumn(Modifier.heightIn(max = 400.dp)) {
                             itemsIndexed(dialog.filenames) { index, filename ->
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            checked = checked.copyOf().also { it[index] = !it[index] }
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Checkbox(
-                                        checked = checked[index],
-                                        onCheckedChange = {
-                                            checked = checked.copyOf().also { arr -> arr[index] = it }
-                                        },
-                                    )
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .selectable(
+                                                selected = checked[index],
+                                                role = Role.Checkbox,
+                                                onClick = {
+                                                    checked = checked.copyOf().also { it[index] = !it[index] }
+                                                },
+                                            )
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = checked[index],
+                                            onCheckedChange = null,
+                                        )
                                     Text(filename, modifier = Modifier.padding(start = 8.dp))
                                 }
                             }

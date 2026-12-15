@@ -29,6 +29,9 @@
     <string name="enter_good_filename">Use a name ending in .txt with no spaces, / or : characters.</string>
     <string name="save">Save</string>
     <string name="about">About</string>
+    <string name="chart_tools">Chart tools</string>
+    <string name="files">Files</string>
+    <string name="app_options">App options</string>
     <string name="open_file">Open File</string>
     <string name="manage_saved_files">Manage Files</string>
     <string name="no_saved_files">No saved files found.</string>
@@ -46,6 +49,10 @@
     <string name="delete_saved_file">Delete File(s)</string>
     <string name="are_you_sure">Are you sure? %d file(s) will be deleted.</string>
     <string name="files_deleted">%d file(s) deleted.</string>
+    <string name="files_deleted_with_errors">%d file(s) deleted; some selected files could not be deleted.</string>
+    <string name="files_delete_failed">Couldn’t delete the selected file(s).</string>
+    <string name="files_restored">%d file(s) restored.</string>
+    <string name="files_restore_failed">Couldn’t restore all deleted files. Existing files were not overwritten.</string>
     <string name="undo">Undo</string>
     <string name="reset_to_zero">Reset to zero</string>
     <string name="capo_title">Capo on Fret:</string>

@@ -164,9 +164,8 @@ fun SettingsScreen(
                     headlineContent = { Text(stringResource(R.string.pref_first_run_title)) },
                     supportingContent = { Text(stringResource(R.string.pref_first_run_summary)) },
                     trailingContent = {
-                        // Row is the single toggle target; checkbox is display-only
-                        // (onCheckedChange = null) so TalkBack merges them into one
-                        // selectable switch instead of two competing controls.
+                        // The row is the only toggle target; the checkbox is display-only.
+                        // Role.Checkbox on the row provides the single accessible control.
                         Checkbox(checked = firstRun, onCheckedChange = null)
                     },
                     modifier = Modifier.selectable(
