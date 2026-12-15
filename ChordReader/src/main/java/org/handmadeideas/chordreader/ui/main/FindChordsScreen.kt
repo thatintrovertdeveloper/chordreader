@@ -87,7 +87,6 @@ import org.handmadeideas.chordreader.R
 import org.handmadeideas.chordreader.chords.Chord
 import org.handmadeideas.chordreader.chords.NoteNaming
 import org.handmadeideas.chordreader.data.SearchEngine
-import org.handmadeideas.chordreader.helper.ChordDictionary
 import org.handmadeideas.chordreader.helper.DialogHelper
 import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
 import kotlin.math.roundToInt
@@ -528,11 +527,9 @@ private fun ChordDetailsPane(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = guitarChordText(chord),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ChordDiagramList(
+                chord = chord,
+                modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }
     }
@@ -555,25 +552,11 @@ private fun ChordPopupContent(chord: Chord, noteNaming: NoteNaming) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = guitarChordText(chord),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+            ChordDiagramList(
+                chord = chord,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun guitarChordText(chord: Chord): String {
-    val guitarChords = ChordDictionary.getGuitarChordsForChord(chord)
-    return when (guitarChords.size) {
-        0 -> stringResource(R.string.no_guitar_chord_available)
-        1 -> guitarChords[0]
-        else -> guitarChords.mapIndexed { index, value ->
-            "${stringResource(R.string.variation)} ${index + 1}: $value"
-        }.joinToString("\n")
     }
 }
 
