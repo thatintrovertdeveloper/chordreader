@@ -45,7 +45,56 @@ public class PreferenceHelper {
 		return textSize;
 		
 	}
+
+	public static void setTextSizePreference(Context context, int index) {
+
+		int[] dimenIds = {
+				R.dimen.text_size_xsmall,
+				R.dimen.text_size_small,
+				R.dimen.text_size_medium,
+				R.dimen.text_size_large,
+				R.dimen.text_size_xlarge
+		};
+		int[] valueIds = {
+				R.string.text_size_xsmall_value,
+				R.string.text_size_small_value,
+				R.string.text_size_medium_value,
+				R.string.text_size_large_value,
+				R.string.text_size_xlarge_value
+		};
+		int clamped = Math.max(0, Math.min(index, dimenIds.length - 1));
+
+		SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+		Editor editor = sharedPrefs.edit();
+		editor.putString(
+				context.getText(R.string.pref_text_size).toString(),
+				context.getText(valueIds[clamped]).toString());
+		editor.apply();
+
+		cacheTextsize(context, dimenIds[clamped]);
+	}
 	
+	public static int getTextSizeIndex(Context context) {
+
+		SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+
+		String textSizePref = sharedPrefs.getString(
+				context.getText(R.string.pref_text_size).toString(),
+				context.getText(R.string.text_size_medium_value).toString());
+
+		if (textSizePref.equals(context.getText(R.string.text_size_xsmall_value))) {
+			return 0;
+		} else if (textSizePref.equals(context.getText(R.string.text_size_small_value))) {
+			return 1;
+		} else if (textSizePref.equals(context.getText(R.string.text_size_large_value))) {
+			return 3;
+		} else if (textSizePref.equals(context.getText(R.string.text_size_xlarge_value))) {
+			return 4;
+		} else {
+			return 2;
+		}
+	}
+
 	public static void clearCache() {
 		textSize = -1;
 		colorScheme = null;

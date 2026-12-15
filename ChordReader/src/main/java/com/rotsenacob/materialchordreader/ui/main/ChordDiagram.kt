@@ -34,13 +34,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rotsenacob.materialchordreader.R
 import com.rotsenacob.materialchordreader.chords.Chord
+import com.rotsenacob.materialchordreader.chords.ChordRoot
+import com.rotsenacob.materialchordreader.chords.NoteNaming
 import com.rotsenacob.materialchordreader.helper.ChordDictionary
 
 private const val STRING_COUNT = 6
 private const val FRET_COUNT = 5
 
+/** Standard tuning, low E (6th) to high E (1st). */
+private val OPEN_STRING_ROOTS = listOf(
+    ChordRoot.E, ChordRoot.A, ChordRoot.D, ChordRoot.G, ChordRoot.B, ChordRoot.E,
+)
+
+/** Names the note played on each string, muted strings included. Returns null for empty input. */
+internal fun fingeringNoteNames(
+    frets: List<Int?>,
+    noteNaming: NoteNaming,
+    mutedLabel: String,
+    openLabel: String,
+): String? {
+    if (frets.isEmpty()) return null
+    return frets.mapIndexed { string, fret ->
+        when {
+            fret == null -> mutedLabel
+            fret == 0 -> "$openLabel ${noteNaming.getNames(OPEN_STRING_ROOTS[string]).first()}"
+            fret > 0 -> {
+                val rootIndex = (OPEN_STRING_ROOTS[string].ordinal + fret) % 12
+                noteNaming.getNames(ChordRoot.entries[rootIndex]).first()
+            }
+            else -> mutedLabel
+        }
+    }.joinToString(", ")
+}
+
 @Composable
-fun ChordDiagramList(chord: Chord, modifier: Modifier = Modifier) {
+fun ChordDiagramList(
+    chord: Chord,
+    modifier: Modifier = Modifier,
+    noteNaming: NoteNaming = NoteNaming.English,
+) {
     val guitarChords = ChordDictionary.getGuitarChordsForChord(chord)
     if (guitarChords.isEmpty()) {
         Text(
@@ -62,9 +94,16 @@ fun ChordDiagramList(chord: Chord, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 row.forEachIndexed { columnIndex, fingering ->
+                    val variationNumber = rowIndex * 2 + columnIndex + 1
                     ChordDiagram(
                         fingering = fingering,
-                        label = "${stringResource(R.string.variation)} ${rowIndex * 2 + columnIndex + 1}",
+                        label = "${stringResource(R.string.variation)} $variationNumber",
+                        description = chordDiagramDescription(
+                            chordName = chord.toPrintableString(noteNaming),
+                            variationNumber = variationNumber,
+                            fingering = fingering,
+                            noteNaming = noteNaming,
+                        ),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -77,7 +116,35 @@ fun ChordDiagramList(chord: Chord, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChordDiagram(fingering: String, label: String, modifier: Modifier = Modifier) {
+private fun chordDiagramDescription(
+    chordName: String,
+    variationNumber: Int,
+    fingering: String,
+    noteNaming: NoteNaming,
+): String {
+    val frets = parseFingering(fingering)
+    val mutedLabel = stringResource(R.string.chord_string_muted)
+    val notes = if (frets != null) {
+        fingeringNoteNames(
+            frets,
+            noteNaming,
+            mutedLabel = mutedLabel,
+            openLabel = stringResource(R.string.chord_string_open),
+        )?.let { stringResource(R.string.chord_string_notes, it) }
+            ?: stringResource(R.string.chord_string_notes, mutedLabel)
+    } else {
+        stringResource(R.string.chord_string_notes, mutedLabel)
+    }
+    return stringResource(R.string.chord_diagram_description, chordName, variationNumber, notes)
+}
+
+@Composable
+private fun ChordDiagram(
+    fingering: String,
+    label: String,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
     val frets = remember(fingering) { parseFingering(fingering) }
     val lineColor = MaterialTheme.colorScheme.onSurface
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -93,7 +160,7 @@ private fun ChordDiagram(fingering: String, label: String, modifier: Modifier = 
 
     Column(
         modifier = modifier.clearAndSetSemantics {
-            contentDescription = "$label: $fingering"
+            contentDescription = description
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

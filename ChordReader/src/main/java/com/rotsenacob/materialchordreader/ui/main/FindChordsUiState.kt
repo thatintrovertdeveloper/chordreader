@@ -41,9 +41,12 @@ sealed interface MainDialog {
 
 data class ProgressState(val titleRes: Int, val messageRes: Int)
 
+data class SnackbarEvent(val id: Long, val messageRes: Int, val messageArg: String? = null)
+
 class FindChordsUiState {
     var mode by mutableStateOf(MainMode.Searching)
     var filename by mutableStateOf<String?>(null)
+    var viewingTitle by mutableStateOf<String?>(null)
     var searchText by mutableStateOf("")
     var suggestions by mutableStateOf<List<String>>(emptyList())
     var webVisible by mutableStateOf(false)
@@ -57,7 +60,11 @@ class FindChordsUiState {
     var progress by mutableStateOf<ProgressState?>(null)
     var colorScheme by mutableStateOf<ColorScheme?>(null)
     var textSizeSp by mutableStateOf(16f)
+    var textSizeIndex by mutableStateOf(2)
+    var chartScrollY by mutableStateOf(0)
+    var chartScrollX by mutableStateOf(0)
     var noteNaming by mutableStateOf<NoteNaming?>(null)
     var searchEngine by mutableStateOf(SearchEngine.Google)
     var webCanGoBack by mutableStateOf(false)
+    var snackbarEvent by mutableStateOf<SnackbarEvent?>(null)
 }

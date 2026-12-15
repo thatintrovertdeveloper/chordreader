@@ -22,7 +22,6 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
@@ -55,6 +54,7 @@ import com.rotsenacob.materialchordreader.ui.main.FindChordsCallbacks
 import com.rotsenacob.materialchordreader.ui.main.FindChordsScreen
 import com.rotsenacob.materialchordreader.ui.main.FindChordsUiState
 import com.rotsenacob.materialchordreader.ui.main.MainDialog
+import com.rotsenacob.materialchordreader.ui.main.SnackbarEvent
 import com.rotsenacob.materialchordreader.ui.main.MainMode
 import com.rotsenacob.materialchordreader.ui.main.ProgressState
 import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
@@ -73,6 +73,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private lateinit var wakeLock: PowerManager.WakeLock
     private val handler = Handler(Looper.getMainLooper())
     private val htmlRequestCounter = AtomicInteger(0)
+    private val snackbarCounter = AtomicInteger(0)
     private val searchFocusRequester = FocusRequester()
 
     private var chordWebpage: ChordWebpage? = null
@@ -257,6 +258,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         outState.putString(KEY_SEARCH_TEXT, uiState.searchText)
         outState.putString(KEY_CHORD_TEXT, chordText)
         outState.putString(KEY_FILENAME, filename)
+        outState.putString(KEY_VIEWING_TITLE, uiState.viewingTitle)
         outState.putInt(KEY_CAPO, capoFret)
         outState.putInt(KEY_TRANSPOSE, transposeHalfSteps)
         outState.putString(KEY_WEB_URL, webView.url)
@@ -265,6 +267,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         outState.putInt(KEY_MESSAGE_RES, uiState.messageRes)
         outState.putBoolean(KEY_MESSAGE_CLICKABLE, uiState.messageClickable)
         outState.putBoolean(KEY_LOAD_FAILED, uiState.loadFailed)
+        outState.putInt(KEY_CHART_SCROLL_Y, uiState.chartScrollY)
+        outState.putInt(KEY_CHART_SCROLL_X, uiState.chartScrollX)
         outState.putBoolean(KEY_INTRO_VISIBLE, uiState.dialog is MainDialog.Intro)
     }
 
@@ -279,10 +283,14 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             uiState.messageClickable = false
         }
         uiState.infoVisible = savedInstanceState.getBoolean(KEY_INFO_VISIBLE, true)
+        uiState.chartScrollY = savedInstanceState.getInt(KEY_CHART_SCROLL_Y, 0).coerceAtLeast(0)
+        uiState.chartScrollX = savedInstanceState.getInt(KEY_CHART_SCROLL_X, 0).coerceAtLeast(0)
         val savedMode = savedInstanceState.getString(KEY_MODE)
         val savedChordText = savedInstanceState.getString(KEY_CHORD_TEXT)
         if (savedMode == MainMode.Viewing.name && savedChordText != null) {
             filename = savedInstanceState.getString(KEY_FILENAME)
+            uiState.viewingTitle = savedInstanceState.getString(KEY_VIEWING_TITLE)
+                ?: derivedTitle(savedChordText, savedInstanceState.getString(KEY_SEARCH_TEXT).orEmpty())
             chordText = savedChordText
             capoFret = savedInstanceState.getInt(KEY_CAPO, 0)
             transposeHalfSteps = savedInstanceState.getInt(KEY_TRANSPOSE, 0)
@@ -350,6 +358,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         PreferenceHelper.clearCache()
         uiState.colorScheme = PreferenceHelper.getColorScheme(this)
         uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
+        uiState.textSizeIndex = PreferenceHelper.getTextSizeIndex(this)
         uiState.noteNaming = PreferenceHelper.getNoteNaming(this)
         uiState.searchEngine = PreferenceHelper.getSearchEngine(this)
     }
@@ -586,9 +595,20 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         uiState.dialog = MainDialog.ConfirmChart(editMode, chordText ?: "")
     }
 
+    private fun derivedTitle(text: String?, searchText: String): String? {
+        val firstLine = text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
+        return firstLine?.takeIf { it.isNotEmpty() }
+            ?: searchText.trim().takeIf { it.isNotEmpty() }
+    }
+
     private fun switchToViewingMode() {
         if (!wakeLock.isHeld) {
             acquireWakeLock()
+        }
+        if (filename != null) {
+            uiState.viewingTitle = filename
+        } else if (uiState.viewingTitle.isNullOrBlank()) {
+            uiState.viewingTitle = derivedTitle(chordText, uiState.searchText)
         }
         resetDataExceptChordTextAndFilename()
         uiState.mode = MainMode.Viewing
@@ -609,6 +629,9 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private fun resetData() {
         chordText = null
         filename = null
+        uiState.viewingTitle = null
+        uiState.chartScrollX = 0
+        uiState.chartScrollY = 0
         resetDataExceptChordTextAndFilename()
         uiState.chordDisplay = null
     }
@@ -707,6 +730,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private fun openFile(filenameToOpen: String) {
         filename = filenameToOpen
         chordText = SaveFileHelper.openFile(this, filenameToOpen)
+        uiState.chartScrollX = 0
+        uiState.chartScrollY = 0
         switchToViewingMode()
     }
 
@@ -734,6 +759,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun saveFile(filename: String, filetext: String?) {
+        this.filename = filename
+        uiState.viewingTitle = filename
         val text = filetext ?: return
         val transpose = transposeHalfSteps
         val capo = capoFret
@@ -747,7 +774,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             }
             val saved = SaveFileHelper.saveFile(this, text, filename)
             runOnUiThread {
-                toast(if (saved) R.string.file_saved else R.string.unable_to_save_file)
+                showSnackbar(if (saved) R.string.file_saved else R.string.unable_to_save_file)
             }
         }.start()
     }
@@ -757,39 +784,36 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             return
         }
         val filenames = SaveFileHelper.getSavedFilenames(this)
-        if (filenames.isEmpty()) {
-            toast(R.string.no_saved_files)
-            return
-        }
         uiState.dialog = MainDialog.DeleteFiles(filenames, BooleanArray(filenames.size))
     }
 
-    private fun showOpenFileDialog(sortedByDate: Boolean) {
+    private fun showOpenFileDialog(sortedByDate: Boolean, preferredFilename: String? = null) {
         if (!checkSdCard()) {
             return
         }
         val filenames = ArrayList(SaveFileHelper.getSavedFilenames(this))
-        if (filenames.isEmpty()) {
-            toast(R.string.no_saved_files)
-            return
-        }
         if (!sortedByDate) {
             filenames.sortBy { it.lowercase() }
         }
-        val selected = filename?.let { filenames.indexOf(it) } ?: -1
+        val preferredIndex = filenames.indexOf(preferredFilename ?: filename.orEmpty())
+        val selected = if (preferredIndex >= 0) preferredIndex else 0
         uiState.dialog = MainDialog.OpenFile(filenames, selected, sortedByDate)
     }
 
     private fun checkSdCard(): Boolean {
         val exists = SaveFileHelper.checkStorageExists(this)
         if (!exists) {
-            toast(R.string.sd_card_not_found)
+            showSnackbar(R.string.sd_card_not_found)
         }
         return exists
     }
 
-    private fun toast(resId: Int) {
-        Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
+    private fun showSnackbar(resId: Int, arg: String? = null) {
+        uiState.snackbarEvent = SnackbarEvent(
+            id = snackbarCounter.incrementAndGet().toLong(),
+            messageRes = resId,
+            messageArg = arg,
+        )
     }
 
     private fun refreshWebView() {
@@ -797,7 +821,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun stopWebView() {
-        Toast.makeText(this, R.string.stopping, Toast.LENGTH_SHORT).show()
+        showSnackbar(R.string.stopping)
         webView.stopLoading()
     }
 
@@ -846,6 +870,20 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onMenuManageFiles() = startDeleteSavedFilesDialog()
 
+    override fun onDecreaseTextSize() = stepTextSize(-1)
+
+    override fun onIncreaseTextSize() = stepTextSize(1)
+
+    private fun stepTextSize(delta: Int) {
+        val next = (uiState.textSizeIndex + delta).coerceIn(0, 4)
+        if (next == uiState.textSizeIndex) {
+            return
+        }
+        PreferenceHelper.setTextSizePreference(this, next)
+        uiState.textSizeIndex = next
+        uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
+    }
+
     override fun onMenuSettings() {
         settingsLauncher.launch(Intent(this, SettingsActivity::class.java))
     }
@@ -865,6 +903,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onConfirmChart(text: String) {
         chordText = text
+        uiState.chartScrollX = 0
+        uiState.chartScrollY = 0
         switchToViewingMode()
     }
 
@@ -891,19 +931,26 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         openFile(filename)
     }
 
+    override fun onSelectOpenFile(index: Int) {
+        val current = uiState.dialog as? MainDialog.OpenFile ?: return
+        if (index in current.filenames.indices) {
+            uiState.dialog = current.copy(selected = index)
+        }
+    }
+
     override fun onToggleOpenFileSort() {
         val current = uiState.dialog as? MainDialog.OpenFile ?: return
+        val preferred = current.filenames.getOrNull(current.selected)
         uiState.dialog = null
-        showOpenFileDialog(!current.sortedByDate)
+        showOpenFileDialog(!current.sortedByDate, preferred)
     }
 
     override fun onDeleteFiles(checked: BooleanArray) {
         val current = uiState.dialog as? MainDialog.DeleteFiles ?: return
         if (checked.none { it }) {
-            uiState.dialog = null
-        } else {
-            uiState.dialog = MainDialog.ConfirmDelete(current.filenames, checked)
+            return
         }
+        uiState.dialog = MainDialog.ConfirmDelete(current.filenames, checked)
     }
 
     override fun onDeleteAllFiles() {
@@ -921,11 +968,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             }
         }
         if (count > 0) {
-            Toast.makeText(
-                this,
-                getString(R.string.files_deleted, count),
-                Toast.LENGTH_SHORT,
-            ).show()
+            showSnackbar(R.string.files_deleted, count.toString())
         }
         uiState.dialog = null
     }
@@ -1038,6 +1081,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_SEARCH_TEXT = "search_text"
         private const val KEY_CHORD_TEXT = "chord_text"
         private const val KEY_FILENAME = "filename"
+        private const val KEY_VIEWING_TITLE = "viewing_title"
         private const val KEY_CAPO = "capo"
         private const val KEY_TRANSPOSE = "transpose"
         private const val KEY_WEB_URL = "web_url"
@@ -1046,6 +1090,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_MESSAGE_RES = "message_res"
         private const val KEY_MESSAGE_CLICKABLE = "message_clickable"
         private const val KEY_LOAD_FAILED = "load_failed"
+        private const val KEY_CHART_SCROLL_Y = "chart_scroll_y"
+        private const val KEY_CHART_SCROLL_X = "chart_scroll_x"
         private const val KEY_INTRO_VISIBLE = "intro_visible"
     }
 }

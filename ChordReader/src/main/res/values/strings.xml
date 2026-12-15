@@ -8,6 +8,7 @@
     <string name="find_chords_intro_message">First, search the web to find chords.</string>
     <string name="find_chords_second_message">Once you\'ve found the chords you want, click here.</string>
     <string name="loading">Loading...</string>
+    <string name="unsaved_chart">Unsaved chart</string>
     <string name="load_failed">Couldn\'t load the page. Check your connection and try again.</string>
     <string name="retry">Retry</string>
     <string name="chord_search_hint">Enter song/artist name</string>
@@ -31,6 +32,10 @@
     <string name="open_file">Open File</string>
     <string name="manage_saved_files">Manage Files</string>
     <string name="no_saved_files">No saved files found.</string>
+    <string name="no_files_to_open">No saved files to open yet. Search for chords and save a chart first.</string>
+    <string name="select_at_least_one_file">Select at least one file to delete.</string>
+    <string name="decrease_text_size">Decrease text size</string>
+    <string name="increase_text_size">Increase text size</string>
     <string name="search_for_chords">Search</string>
     <string name="save_chords">Save</string>
     <string name="overwrite_file">The existing file will be overwritten.</string>
@@ -42,6 +47,7 @@
     <string name="are_you_sure">Are you sure? %d file(s) will be deleted.</string>
     <string name="files_deleted">%d file(s) deleted.</string>
     <string name="capo_title">Capo on Fret:</string>
+    <string name="capo_explanation">Capo raises the sounding pitch: shown chords move up by the capo fret, so finger the original shapes.</string>
     <string name="transpose_title">Transpose (half-steps):</string>
     <string name="refresh">Refresh</string>
     <string name="stop">Stop</string>
@@ -56,6 +62,10 @@
     
     <string name="no_guitar_chord_available">No guitar fingering available.</string>
     <string name="variation">Var.</string>
+    <string name="chord_diagram_description">%1$s, variation %2$d: %3$s</string>
+    <string name="chord_string_notes">Strings low to high: %1$s</string>
+    <string name="chord_string_muted">muted</string>
+    <string name="chord_string_open">open</string>
     
 	<string name="pref_text_size">text_size</string>
 	<string name="pref_text_size_title">Text Size</string>

@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -114,7 +118,7 @@ fun SettingsScreen(
                         label = backLabel,
                         onClick = onBack,
                     ) {
-                        Text("\u2190", fontSize = 24.sp)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
             )
@@ -160,18 +164,19 @@ fun SettingsScreen(
                     headlineContent = { Text(stringResource(R.string.pref_first_run_title)) },
                     supportingContent = { Text(stringResource(R.string.pref_first_run_summary)) },
                     trailingContent = {
-                        Checkbox(
-                            checked = firstRun,
-                            onCheckedChange = {
-                                firstRun = it
-                                PreferenceHelper.setFirstRunPreference(context, it)
-                            },
-                        )
+                        // Row is the single toggle target; checkbox is display-only
+                        // (onCheckedChange = null) so TalkBack merges them into one
+                        // selectable switch instead of two competing controls.
+                        Checkbox(checked = firstRun, onCheckedChange = null)
                     },
-                    modifier = Modifier.clickable {
-                        firstRun = !firstRun
-                        PreferenceHelper.setFirstRunPreference(context, firstRun)
-                    },
+                    modifier = Modifier.selectable(
+                        selected = firstRun,
+                        role = Role.Checkbox,
+                        onClick = {
+                            firstRun = !firstRun
+                            PreferenceHelper.setFirstRunPreference(context, firstRun)
+                        },
+                    ),
                 )
             }
         }

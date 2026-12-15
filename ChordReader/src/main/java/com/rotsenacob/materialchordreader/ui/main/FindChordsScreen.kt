@@ -27,6 +27,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -35,16 +42,21 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +73,11 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -106,6 +122,8 @@ interface FindChordsCallbacks {
     fun onMenuOpenFile()
     fun onMenuEditFile()
     fun onMenuManageFiles()
+    fun onDecreaseTextSize()
+    fun onIncreaseTextSize()
     fun onMenuSettings()
     fun onMenuAbout()
     fun onDialogDismiss()
@@ -114,6 +132,7 @@ interface FindChordsCallbacks {
     fun onSaveFile(filename: String)
     fun onOverwriteFile(filename: String)
     fun onOpenFile(filename: String)
+    fun onSelectOpenFile(index: Int)
     fun onToggleOpenFileSort()
     fun onDeleteFiles(checked: BooleanArray)
     fun onDeleteAllFiles()
@@ -133,14 +152,31 @@ fun FindChordsScreen(
     val searchLabel = stringResource(R.string.search_for_chords)
     val moreOptionsLabel = stringResource(R.string.more_options)
     val widthClass = rememberWindowWidthClass()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val currentSnackbarEvent by rememberUpdatedState(state.snackbarEvent)
+    val snackbarResources = LocalResources.current
+    LaunchedEffect(state.snackbarEvent) {
+        val event = state.snackbarEvent ?: return@LaunchedEffect
+        val message = if (event.messageArg != null) {
+            snackbarResources.getString(event.messageRes, event.messageArg.toIntOrNull() ?: 0)
+        } else {
+            snackbarResources.getString(event.messageRes)
+        }
+        snackbarHostState.showSnackbar(message)
+        if (currentSnackbarEvent?.id == event.id) {
+            state.snackbarEvent = null
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
-                    val filename = state.filename
-                    val title = if (state.mode == MainMode.Viewing && filename != null) {
-                        filename
+                    val title = if (state.mode == MainMode.Viewing) {
+                        state.filename
+                            ?: state.viewingTitle
+                            ?: stringResource(R.string.unsaved_chart)
                     } else {
                         stringResource(R.string.app_name)
                     }
@@ -150,8 +186,20 @@ fun FindChordsScreen(
                     if (state.mode == MainMode.Viewing) {
                         val transposeLabel = stringResource(R.string.transpose)
                         val saveLabel = stringResource(R.string.save_chords)
+                        TooltipIconButton(
+                            label = stringResource(R.string.decrease_text_size),
+                            onClick = callbacks::onDecreaseTextSize,
+                        ) {
+                            Text("A-", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                        }
+                        TooltipIconButton(
+                            label = stringResource(R.string.increase_text_size),
+                            onClick = callbacks::onIncreaseTextSize,
+                        ) {
+                            Text("A+", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                        }
                         TooltipIconButton(label = searchLabel, onClick = callbacks::onMenuSearch) {
-                            Text("\u2315", fontSize = 22.sp)
+                            Icon(Icons.Filled.Search, contentDescription = null)
                         }
                         TextButton(onClick = callbacks::onMenuTranspose) {
                             Text(transposeLabel, maxLines = 1)
@@ -165,7 +213,7 @@ fun FindChordsScreen(
                             label = moreOptionsLabel,
                             onClick = { menuExpanded = true },
                         ) {
-                            Text("\u22ee", fontSize = 22.sp)
+                            Icon(Icons.Filled.MoreVert, contentDescription = null)
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
@@ -271,10 +319,15 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
             modifier = Modifier.padding(16.dp).heightIn(min = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.loading) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-            } else if (state.infoVisible) {
-                Text("\u24d8", style = MaterialTheme.typography.titleMedium)
+            Box(
+                modifier = Modifier.size(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.loading) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else if (state.infoVisible) {
+                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
             }
             Spacer(Modifier.width(12.dp))
             Text(
@@ -325,13 +378,13 @@ private fun SearchRow(
                         .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.chord_search_hint)) },
-                    leadingIcon = { Text("\u2315") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
                 )
                 if (state.searchText.isNotEmpty()) {
                     TooltipIconButton(label = searchLabel, onClick = callbacks::onSearch) {
-                        Text("\u2315", fontSize = 22.sp)
+                        Icon(Icons.Filled.Search, contentDescription = null)
                     }
                 }
             }
@@ -358,7 +411,7 @@ private fun SearchRow(
                 label = {
                     Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
                 },
-                trailingIcon = { Text("\u25be") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             )
             DropdownMenu(
                 expanded = engineExpanded,
@@ -368,7 +421,7 @@ private fun SearchRow(
                     DropdownMenuItem(
                         text = { Text(stringResource(engine.labelRes)) },
                         trailingIcon = if (engine == state.searchEngine) {
-                            { Text("\u2713") }
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
                         } else {
                             null
                         },
@@ -447,6 +500,25 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
                     }
                 }
             }
+            val verticalScrollState = rememberScrollState(initial = state.chartScrollY)
+            val horizontalScrollState = rememberScrollState(initial = state.chartScrollX)
+            LaunchedEffect(verticalScrollState) {
+                snapshotFlow { verticalScrollState.value }.collect { state.chartScrollY = it }
+            }
+            LaunchedEffect(horizontalScrollState) {
+                snapshotFlow { horizontalScrollState.value }.collect { state.chartScrollX = it }
+            }
+            val noteNamingForActions = state.noteNaming ?: NoteNaming.English
+            val chordActions = remember(display, noteNamingForActions) {
+                display.chords.mapIndexed { index, chord ->
+                    CustomAccessibilityAction(
+                        label = chord.toPrintableString(noteNamingForActions),
+                    ) {
+                        showChordPopup(index)
+                        true
+                    }
+                }
+            }
             Text(
                 text = annotated,
                 color = foreground,
@@ -456,8 +528,9 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
                 softWrap = false,
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .horizontalScroll(rememberScrollState())
+                    .semantics { customActions = chordActions }
+                    .verticalScroll(verticalScrollState)
+                    .horizontalScroll(horizontalScrollState)
                     .padding(16.dp)
                     .onGloballyPositioned { textOrigin = it.localToWindow(Offset.Zero) },
                 onTextLayout = { layoutResult = it },
@@ -526,12 +599,13 @@ private fun ChordDetailsPane(
                     label = stringResource(R.string.close),
                     onClick = onClose,
                 ) {
-                    Text("\u00d7", fontSize = 22.sp)
+                    Icon(Icons.Filled.Close, contentDescription = null)
                 }
             }
             Spacer(Modifier.height(8.dp))
             ChordDiagramList(
                 chord = chord,
+                noteNaming = noteNaming,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }
@@ -557,6 +631,7 @@ private fun ChordPopupContent(chord: Chord, noteNaming: NoteNaming) {
             Spacer(Modifier.height(8.dp))
             ChordDiagramList(
                 chord = chord,
+                noteNaming = noteNaming,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
             )
         }
@@ -567,7 +642,7 @@ private fun ChordPopupContent(chord: Chord, noteNaming: NoteNaming) {
 private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
     when (val dialog = state.dialog) {
         is MainDialog.Intro -> AlertDialog(
-            onDismissRequest = {},
+            onDismissRequest = callbacks::onIntroConfirmed,
             title = { Text(stringResource(R.string.first_run_title)) },
             text = {
                 Text(
@@ -668,31 +743,48 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
             onDismissRequest = callbacks::onDialogDismiss,
             title = { Text(stringResource(R.string.open_file)) },
             text = {
-                LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                    itemsIndexed(dialog.filenames) { index, filename ->
+                if (dialog.filenames.isEmpty()) {
+                    Text(stringResource(R.string.no_files_to_open))
+                } else {
+                    Column {
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = index == dialog.selected,
-                                    onClick = { callbacks.onOpenFile(filename) },
-                                )
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
                         ) {
-                            RadioButton(selected = index == dialog.selected, onClick = null)
-                            Text(filename, modifier = Modifier.padding(start = 12.dp))
+                            TextButton(onClick = callbacks::onToggleOpenFileSort) {
+                                Text(
+                                    stringResource(
+                                        if (dialog.sortedByDate) R.string.sort_az else R.string.sort_by_date
+                                    )
+                                )
+                            }
+                        }
+                        LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                            itemsIndexed(dialog.filenames) { index, filename ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .selectable(
+                                            selected = index == dialog.selected,
+                                            onClick = { callbacks.onSelectOpenFile(index) },
+                                        )
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = index == dialog.selected, onClick = null)
+                                    Text(filename, modifier = Modifier.padding(start = 12.dp))
+                                }
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = callbacks::onToggleOpenFileSort) {
-                    Text(
-                        stringResource(
-                            if (dialog.sortedByDate) R.string.sort_az else R.string.sort_by_date
-                        )
-                    )
+                TextButton(
+                    enabled = dialog.selected in dialog.filenames.indices,
+                    onClick = { callbacks.onOpenFile(dialog.filenames[dialog.selected]) },
+                ) {
+                    Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
@@ -709,15 +801,24 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                 title = { Text(stringResource(R.string.manage_saved_files)) },
                 text = {
                     Column {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = callbacks::onDeleteAllFiles) {
-                                Text(stringResource(R.string.delete_all))
+                        if (dialog.filenames.isEmpty()) {
+                            Text(stringResource(R.string.no_saved_files))
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = callbacks::onDeleteAllFiles) {
+                                    Text(stringResource(R.string.delete_all))
+                                }
                             }
+                            Text(
+                                stringResource(
+                                    if (checked.any { it }) R.string.select_files_to_delete
+                                    else R.string.select_at_least_one_file
+                                )
+                            )
                         }
-                        Text(stringResource(R.string.select_files_to_delete))
                         LazyColumn(Modifier.heightIn(max = 400.dp)) {
                             itemsIndexed(dialog.filenames) { index, filename ->
                                 Row(
@@ -742,7 +843,10 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { callbacks.onDeleteFiles(checked) }) {
+                    TextButton(
+                        enabled = checked.any { it },
+                        onClick = { callbacks.onDeleteFiles(checked) },
+                    ) {
                         Text(stringResource(android.R.string.ok))
                     }
                 },
@@ -798,6 +902,11 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                             steps = DialogHelper.CAPO_MAX - DialogHelper.CAPO_MIN - 1,
                         )
                         Text(formatSigned(capo), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(
+                            stringResource(R.string.capo_explanation),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
                 confirmButton = {
