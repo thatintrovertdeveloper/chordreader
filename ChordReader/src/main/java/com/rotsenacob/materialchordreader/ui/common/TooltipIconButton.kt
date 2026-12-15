@@ -26,6 +26,7 @@ fun TooltipIconButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     TooltipBox(
@@ -37,6 +38,7 @@ fun TooltipIconButton(
     ) {
         IconButton(
             onClick = onClick,
+            enabled = enabled,
             modifier = modifier
                 .semantics { contentDescription = label }
                 .pointerHoverIcon(PointerIcon.Hand),

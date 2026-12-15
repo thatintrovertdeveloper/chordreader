@@ -41,7 +41,12 @@ sealed interface MainDialog {
 
 data class ProgressState(val titleRes: Int, val messageRes: Int)
 
-data class SnackbarEvent(val id: Long, val messageRes: Int, val messageArg: String? = null)
+data class SnackbarEvent(
+    val id: Long,
+    val messageRes: Int,
+    val messageArg: String? = null,
+    val actionLabelRes: Int? = null,
+)
 
 class FindChordsUiState {
     var mode by mutableStateOf(MainMode.Searching)
@@ -67,4 +72,6 @@ class FindChordsUiState {
     var searchEngine by mutableStateOf(SearchEngine.Google)
     var webCanGoBack by mutableStateOf(false)
     var snackbarEvent by mutableStateOf<SnackbarEvent?>(null)
+    /** Deleted files awaiting possible Undo, keyed by SnackbarEvent id. */
+    var pendingDeletedFiles by mutableStateOf<Map<Long, List<Pair<String, String>>>>(emptyMap())
 }

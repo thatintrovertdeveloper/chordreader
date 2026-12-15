@@ -47,8 +47,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,6 +108,9 @@ import com.rotsenacob.materialchordreader.data.SearchEngine
 import com.rotsenacob.materialchordreader.helper.DialogHelper
 import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 import kotlin.math.roundToInt
+
+/** Highest text-size index (XS=0 … XL=4); matches PreferenceHelper's five sizes. */
+private const val TEXT_SIZE_MAX_INDEX = 4
 
 interface FindChordsCallbacks {
     fun onSearchTextChange(text: String)
@@ -186,18 +191,6 @@ fun FindChordsScreen(
                     if (state.mode == MainMode.Viewing) {
                         val transposeLabel = stringResource(R.string.transpose)
                         val saveLabel = stringResource(R.string.save_chords)
-                        TooltipIconButton(
-                            label = stringResource(R.string.decrease_text_size),
-                            onClick = callbacks::onDecreaseTextSize,
-                        ) {
-                            Text("A-", maxLines = 1, style = MaterialTheme.typography.labelLarge)
-                        }
-                        TooltipIconButton(
-                            label = stringResource(R.string.increase_text_size),
-                            onClick = callbacks::onIncreaseTextSize,
-                        ) {
-                            Text("A+", maxLines = 1, style = MaterialTheme.typography.labelLarge)
-                        }
                         TooltipIconButton(label = searchLabel, onClick = callbacks::onMenuSearch) {
                             Icon(Icons.Filled.Search, contentDescription = null)
                         }
@@ -222,6 +215,20 @@ fun FindChordsScreen(
                             MenuItem(state.mode == MainMode.Viewing, R.string.edit) {
                                 menuExpanded = false
                                 callbacks.onMenuEditFile()
+                            }
+                            MenuItem(
+                                visible = state.mode == MainMode.Viewing && state.textSizeIndex > 0,
+                                titleRes = R.string.decrease_text_size,
+                            ) {
+                                menuExpanded = false
+                                callbacks.onDecreaseTextSize()
+                            }
+                            MenuItem(
+                                visible = state.mode == MainMode.Viewing && state.textSizeIndex < TEXT_SIZE_MAX_INDEX,
+                                titleRes = R.string.increase_text_size,
+                            ) {
+                                menuExpanded = false
+                                callbacks.onIncreaseTextSize()
                             }
                             MenuItem(
                                 state.mode == MainMode.Searching && state.webVisible && !state.loading,
@@ -510,12 +517,18 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
             }
             val noteNamingForActions = state.noteNaming ?: NoteNaming.English
             val chordActions = remember(display, noteNamingForActions) {
-                display.chords.mapIndexed { index, chord ->
-                    CustomAccessibilityAction(
-                        label = chord.toPrintableString(noteNamingForActions),
-                    ) {
-                        showChordPopup(index)
-                        true
+                // One action per distinct chord name (first occurrence wins):
+                // a long song would otherwise present 100+ duplicate labels.
+                val seen = HashSet<String>()
+                display.chords.mapIndexedNotNull { index, chord ->
+                    val label = chord.toPrintableString(noteNamingForActions)
+                    if (!seen.add(label)) {
+                        null
+                    } else {
+                        CustomAccessibilityAction(label = label) {
+                            showChordPopup(index)
+                            true
+                        }
                     }
                 }
             }
@@ -907,6 +920,16 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                transpose = 0
+                                capo = 0
+                            },
+                            enabled = transpose != 0 || capo != 0,
+                        ) {
+                            Text(stringResource(R.string.reset_to_zero))
+                        }
                     }
                 },
                 confirmButton = {

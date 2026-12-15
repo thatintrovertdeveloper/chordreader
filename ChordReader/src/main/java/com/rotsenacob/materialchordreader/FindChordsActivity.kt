@@ -759,8 +759,6 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun saveFile(filename: String, filetext: String?) {
-        this.filename = filename
-        uiState.viewingTitle = filename
         val text = filetext ?: return
         val transpose = transposeHalfSteps
         val capo = capoFret
@@ -774,6 +772,10 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             }
             val saved = SaveFileHelper.saveFile(this, text, filename)
             runOnUiThread {
+                if (saved) {
+                    this.filename = filename
+                    uiState.viewingTitle = filename
+                }
                 showSnackbar(if (saved) R.string.file_saved else R.string.unable_to_save_file)
             }
         }.start()

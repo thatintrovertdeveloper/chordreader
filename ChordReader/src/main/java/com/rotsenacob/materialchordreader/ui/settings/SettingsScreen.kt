@@ -211,6 +211,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .selectable(
                                     selected = noteNaming.name == value,
+                                    role = Role.RadioButton,
                                     onClick = { setNoteNaming(value); dialog = null },
                                 )
                                 .padding(vertical = 8.dp),
@@ -268,6 +269,7 @@ private fun ChoiceDialog(
                             .fillMaxWidth()
                             .selectable(
                                 selected = index == selected,
+                                role = Role.RadioButton,
                                 onClick = { onSelect(index); onDismiss() },
                             )
                             .padding(vertical = 8.dp),

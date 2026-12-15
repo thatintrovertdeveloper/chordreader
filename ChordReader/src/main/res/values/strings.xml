@@ -46,6 +46,8 @@
     <string name="delete_saved_file">Delete File(s)</string>
     <string name="are_you_sure">Are you sure? %d file(s) will be deleted.</string>
     <string name="files_deleted">%d file(s) deleted.</string>
+    <string name="undo">Undo</string>
+    <string name="reset_to_zero">Reset to zero</string>
     <string name="capo_title">Capo on Fret:</string>
     <string name="capo_explanation">Capo raises the sounding pitch: shown chords move up by the capo fret, so finger the original shapes.</string>
     <string name="transpose_title">Transpose (half-steps):</string>
