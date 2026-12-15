@@ -51,6 +51,7 @@ class FindChordsUiState {
     var infoVisible by mutableStateOf(true)
     var messageRes by mutableStateOf(R.string.find_chords_intro_message)
     var messageClickable by mutableStateOf(false)
+    var loadFailed by mutableStateOf(false)
     var chordDisplay by mutableStateOf<ChordDisplay?>(null)
     var dialog by mutableStateOf<MainDialog?>(null)
     var progress by mutableStateOf<ProgressState?>(null)

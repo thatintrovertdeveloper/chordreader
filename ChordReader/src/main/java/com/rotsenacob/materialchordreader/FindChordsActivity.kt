@@ -16,7 +16,9 @@ import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import android.view.Menu
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -67,6 +69,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     private val uiState = FindChordsUiState()
     private lateinit var webView: WebView
+    private var webViewClient: CustomWebViewClient? = null
     private lateinit var wakeLock: PowerManager.WakeLock
     private val handler = Handler(Looper.getMainLooper())
     private val htmlRequestCounter = AtomicInteger(0)
@@ -261,6 +264,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         outState.putBoolean(KEY_INFO_VISIBLE, uiState.infoVisible)
         outState.putInt(KEY_MESSAGE_RES, uiState.messageRes)
         outState.putBoolean(KEY_MESSAGE_CLICKABLE, uiState.messageClickable)
+        outState.putBoolean(KEY_LOAD_FAILED, uiState.loadFailed)
         outState.putBoolean(KEY_INTRO_VISIBLE, uiState.dialog is MainDialog.Intro)
     }
 
@@ -269,6 +273,11 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         uiState.messageRes =
             savedInstanceState.getInt(KEY_MESSAGE_RES, R.string.find_chords_intro_message)
         uiState.messageClickable = savedInstanceState.getBoolean(KEY_MESSAGE_CLICKABLE, false)
+        uiState.loadFailed = savedInstanceState.getBoolean(KEY_LOAD_FAILED, false)
+        if (uiState.loadFailed) {
+            uiState.loading = false
+            uiState.messageClickable = false
+        }
         uiState.infoVisible = savedInstanceState.getBoolean(KEY_INFO_VISIBLE, true)
         val savedMode = savedInstanceState.getString(KEY_MODE)
         val savedChordText = savedInstanceState.getString(KEY_CHORD_TEXT)
@@ -315,7 +324,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             settings.allowFileAccessFromFileURLs = false
             settings.allowUniversalAccessFromFileURLs = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            webViewClient = CustomWebViewClient()
+            webViewClient = CustomWebViewClient().also { webViewClient = it }
         }
     }
 
@@ -430,8 +439,22 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     private fun urlLoading(url: String) {
         uiState.loading = true
+        uiState.loadFailed = false
         uiState.infoVisible = false
         uiState.messageRes = R.string.loading
+        uiState.messageClickable = false
+    }
+
+    private fun urlLoadFailed() {
+        if (!uiState.loading) {
+            return
+        }
+        htmlRequestCounter.incrementAndGet()
+        webViewClient?.invalidatePendingLoads()
+        uiState.loading = false
+        uiState.loadFailed = true
+        uiState.infoVisible = true
+        uiState.messageRes = R.string.load_failed
         uiState.messageClickable = false
     }
 
@@ -442,7 +465,11 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun urlAndHtmlLoaded() {
+        if (uiState.loadFailed) {
+            return
+        }
         uiState.loading = false
+        uiState.loadFailed = false
         uiState.infoVisible = true
         uiState.webVisible = true
 
@@ -574,6 +601,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             wakeLock.release()
         }
         resetData()
+        uiState.loadFailed = false
         uiState.mode = MainMode.Searching
         uiState.dialog = null
     }
@@ -792,6 +820,10 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         }
     }
 
+    override fun onMessageStop() = stopWebView()
+
+    override fun onMessageRetry() = refreshWebView()
+
     override fun onMenuSearch() = switchToSearchingMode()
 
     override fun onMenuTranspose() {
@@ -943,14 +975,53 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             urlLoading(url)
         }
 
+        fun invalidatePendingLoads() {
+            taskCounter.incrementAndGet()
+        }
+
+        override fun onReceivedError(
+            view: WebView,
+            request: WebResourceRequest,
+            error: WebResourceError,
+        ) {
+            super.onReceivedError(view, request, error)
+            if (request.isForMainFrame) {
+                log.w(
+                    "web load failed: %s (%s)",
+                    error.description,
+                    request.url,
+                )
+                handler.post { urlLoadFailed() }
+            }
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            super.onReceivedHttpError(view, request, errorResponse)
+            if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                log.w(
+                    "web load failed: HTTP %d %s",
+                    errorResponse.statusCode,
+                    request.url,
+                )
+                handler.post { urlLoadFailed() }
+            }
+        }
+
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
+            if (uiState.loadFailed) {
+                return
+            }
             if (url.contains("www.google.com")) {
                 urlLoaded(url)
             } else {
                 val id = taskCounter.incrementAndGet()
                 handler.postDelayed({
-                    if (id == taskCounter.get()) {
+                    if (id == taskCounter.get() && !uiState.loadFailed) {
                         urlLoaded(url)
                     }
                 }, PAGE_WAIT_TIME)
@@ -974,6 +1045,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_INFO_VISIBLE = "info_visible"
         private const val KEY_MESSAGE_RES = "message_res"
         private const val KEY_MESSAGE_CLICKABLE = "message_clickable"
+        private const val KEY_LOAD_FAILED = "load_failed"
         private const val KEY_INTRO_VISIBLE = "intro_visible"
     }
 }

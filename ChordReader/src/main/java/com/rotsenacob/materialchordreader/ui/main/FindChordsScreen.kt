@@ -96,6 +96,8 @@ interface FindChordsCallbacks {
     fun onSearchEngineChange(engine: SearchEngine)
     fun onSearch()
     fun onMessageClick()
+    fun onMessageStop()
+    fun onMessageRetry()
     fun onMenuSearch()
     fun onMenuTranspose()
     fun onMenuSave()
@@ -146,8 +148,16 @@ fun FindChordsScreen(
                 },
                 actions = {
                     if (state.mode == MainMode.Viewing) {
+                        val transposeLabel = stringResource(R.string.transpose)
+                        val saveLabel = stringResource(R.string.save_chords)
                         TooltipIconButton(label = searchLabel, onClick = callbacks::onMenuSearch) {
                             Text("\u2315", fontSize = 22.sp)
+                        }
+                        TextButton(onClick = callbacks::onMenuTranspose) {
+                            Text(transposeLabel, maxLines = 1)
+                        }
+                        TextButton(onClick = callbacks::onMenuSave) {
+                            Text(saveLabel, maxLines = 1)
                         }
                     }
                     Box {
@@ -161,25 +171,9 @@ fun FindChordsScreen(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
-                            MenuItem(state.mode == MainMode.Viewing, R.string.search_for_chords) {
-                                menuExpanded = false
-                                callbacks.onMenuSearch()
-                            }
-                            MenuItem(state.mode == MainMode.Viewing, R.string.transpose) {
-                                menuExpanded = false
-                                callbacks.onMenuTranspose()
-                            }
-                            MenuItem(state.mode == MainMode.Viewing, R.string.save_chords) {
-                                menuExpanded = false
-                                callbacks.onMenuSave()
-                            }
                             MenuItem(state.mode == MainMode.Viewing, R.string.edit) {
                                 menuExpanded = false
                                 callbacks.onMenuEditFile()
-                            }
-                            MenuItem(state.mode == MainMode.Searching && state.loading, R.string.stop) {
-                                menuExpanded = false
-                                callbacks.onMenuStop()
                             }
                             MenuItem(
                                 state.mode == MainMode.Searching && state.webVisible && !state.loading,
@@ -288,6 +282,15 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (state.loading) {
+                TextButton(onClick = callbacks::onMessageStop) {
+                    Text(stringResource(R.string.stop))
+                }
+            } else if (state.loadFailed) {
+                TextButton(onClick = callbacks::onMessageRetry) {
+                    Text(stringResource(R.string.retry))
+                }
+            }
         }
     }
 }
