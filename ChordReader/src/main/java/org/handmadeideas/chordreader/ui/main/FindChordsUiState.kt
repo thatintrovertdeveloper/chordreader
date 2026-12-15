@@ -21,7 +21,7 @@ data class ChordDisplay(
 sealed interface MainDialog {
     data class Intro(val message: AnnotatedString) : MainDialog
     data class ConfirmChart(val editMode: Boolean, val text: String) : MainDialog
-    data class SaveFile(val suggestedName: String) : MainDialog
+    data class SaveFile(val suggestedName: String, val invalid: Boolean = false) : MainDialog
     data class OverwriteFile(val filename: String) : MainDialog
     data class OpenFile(
         val filenames: List<String>,
@@ -43,6 +43,7 @@ data class ProgressState(val titleRes: Int, val messageRes: Int)
 
 class FindChordsUiState {
     var mode by mutableStateOf(MainMode.Searching)
+    var filename by mutableStateOf<String?>(null)
     var searchText by mutableStateOf("")
     var suggestions by mutableStateOf<List<String>>(emptyList())
     var webVisible by mutableStateOf(false)

@@ -3,7 +3,7 @@ package org.handmadeideas.chordreader.ui.main
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,20 +53,23 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -117,19 +121,35 @@ fun FindChordsScreen(
     callbacks: FindChordsCallbacks,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val searchLabel = stringResource(R.string.search_for_chords)
+    val moreOptionsLabel = stringResource(R.string.more_options)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = {
+                    val filename = state.filename
+                    val title = if (state.mode == MainMode.Viewing && filename != null) {
+                        filename
+                    } else {
+                        stringResource(R.string.app_name)
+                    }
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 actions = {
                     if (state.mode == MainMode.Viewing) {
-                        IconButton(onClick = callbacks::onMenuSearch) {
+                        IconButton(
+                            onClick = callbacks::onMenuSearch,
+                            modifier = Modifier.semantics { contentDescription = searchLabel },
+                        ) {
                             Text("\u2315", fontSize = 22.sp)
                         }
                     }
                     Box {
-                        IconButton(onClick = { menuExpanded = true }) {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.semantics { contentDescription = moreOptionsLabel },
+                        ) {
                             Text("\u22ee", fontSize = 22.sp)
                         }
                         DropdownMenu(
@@ -256,6 +276,7 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
 private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
     var expanded by remember { mutableStateOf(false) }
     var engineExpanded by remember { mutableStateOf(false) }
+    val searchLabel = stringResource(R.string.search_for_chords)
     val filtered = remember(state.searchText, state.suggestions) {
         state.suggestions
             .filter { state.searchText.isBlank() || it.contains(state.searchText, ignoreCase = true) }
@@ -281,7 +302,10 @@ private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) 
                     keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
                 )
                 if (state.searchText.isNotEmpty()) {
-                    IconButton(onClick = callbacks::onSearch) {
+                    IconButton(
+                        onClick = callbacks::onSearch,
+                        modifier = Modifier.semantics { contentDescription = searchLabel },
+                    ) {
                         Text("\u2315", fontSize = 22.sp)
                     }
                 }
@@ -349,15 +373,31 @@ private fun ChordView(state: FindChordsUiState) {
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     var popup by remember { mutableStateOf<ChordPopup?>(null) }
     val density = LocalDensity.current
-    val containerSize = LocalWindowInfo.current.containerSize
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     Box(
         Modifier
             .fillMaxSize()
             .background(background)
-            .onGloballyPositioned { rootOrigin = it.localToWindow(Offset.Zero) },
+            .onGloballyPositioned {
+                rootOrigin = it.localToWindow(Offset.Zero)
+                boxSize = it.size
+            },
     ) {
         if (display != null) {
+            var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+            val currentLayoutResult by rememberUpdatedState(layoutResult)
+
+            fun showChordPopup(index: Int) {
+                val layout = currentLayoutResult ?: return
+                val range = display.chordRanges.getOrNull(index) ?: return
+                val box = layout.getBoundingBox(range.first)
+                popup = ChordPopup(
+                    chord = display.chords[index],
+                    offset = textOrigin - rootOrigin + Offset(box.left, box.bottom),
+                )
+            }
+
             val annotated = remember(display, linkColor) {
                 buildAnnotatedString {
                     append(display.text)
@@ -367,41 +407,30 @@ private fun ChordView(state: FindChordsUiState) {
                             range.first,
                             range.last + 1,
                         )
-                        addStringAnnotation("chord", index.toString(), range.first, range.last + 1)
+                        addLink(
+                            LinkAnnotation.Clickable(
+                                tag = index.toString(),
+                                linkInteractionListener = { showChordPopup(index) },
+                            ),
+                            range.first,
+                            range.last + 1,
+                        )
                     }
                 }
             }
-            var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
             Text(
                 text = annotated,
                 color = foreground,
                 fontFamily = FontFamily.Monospace,
                 fontSize = state.textSizeSp.sp,
                 lineHeight = (state.textSizeSp * 1.4f).sp,
+                softWrap = false,
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .horizontalScroll(rememberScrollState())
                     .padding(16.dp)
-                    .onGloballyPositioned { textOrigin = it.localToWindow(Offset.Zero) }
-                    .pointerInput(annotated) {
-                        detectTapGestures { position ->
-                            val layout = layoutResult ?: return@detectTapGestures
-                            val offset = layout.getOffsetForPosition(position)
-                            val annotation = annotated
-                                .getStringAnnotations("chord", 0, annotated.length)
-                                .firstOrNull { offset >= it.start && offset <= it.end }
-                                ?: return@detectTapGestures
-                            val index = annotation.item.toIntOrNull() ?: return@detectTapGestures
-                            val range = display.chordRanges[index]
-                            val box = layout.getBoundingBox(range.first)
-                            val positionInRoot = textOrigin - rootOrigin +
-                                Offset(box.left, box.bottom)
-                            popup = ChordPopup(
-                                chord = display.chords[index],
-                                offset = positionInRoot,
-                            )
-                        }
-                    },
+                    .onGloballyPositioned { textOrigin = it.localToWindow(Offset.Zero) },
                 onTextLayout = { layoutResult = it },
             )
         }
@@ -410,9 +439,9 @@ private fun ChordView(state: FindChordsUiState) {
             val popupWidthPx = with(density) { 280.dp.roundToPx() }
             val popupHeightPx = with(density) { 220.dp.roundToPx() }
             val x = current.offset.x.roundToInt()
-                .coerceIn(0, (containerSize.width - popupWidthPx).coerceAtLeast(0))
+                .coerceIn(0, (boxSize.width - popupWidthPx).coerceAtLeast(0))
             val desiredY = current.offset.y.roundToInt()
-            val y = if (desiredY + popupHeightPx > containerSize.height) {
+            val y = if (desiredY + popupHeightPx > boxSize.height) {
                 (desiredY - popupHeightPx).coerceAtLeast(0)
             } else {
                 desiredY
@@ -533,6 +562,13 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (dialog.invalid) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.enter_good_filename),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 },
                 confirmButton = {

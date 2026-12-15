@@ -21,7 +21,7 @@ public class ThemeHelper {
 
 		String scheme = sharedPrefs.getString(
 				context.getString(R.string.pref_scheme),
-				context.getString(R.string.pref_scheme_dark));
+				context.getString(R.string.pref_scheme_android));
 
 		int nightMode;
 		if (scheme.equals(context.getString(R.string.pref_scheme_light))) {

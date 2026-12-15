@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Chord Reader</string>
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
     <string name="about_chord_reader">About Chord Reader</string>
     <string name="find_chords_intro_message">First, search the web to find chords.</string>
     <string name="find_chords_second_message">Once you\'ve found the chords you want, click here.</string>
@@ -20,7 +22,7 @@
     <string name="save_file">Save File</string>
     <string name="file_saved">File saved.</string>
     <string name="unable_to_save_file">Unable to save file.</string>
-    <string name="enter_good_filename">Please enter a valid filename.</string>
+    <string name="enter_good_filename">Use a name ending in .txt with no spaces, / or : characters.</string>
     <string name="save">Save</string>
     <string name="about">About</string>
     <string name="open_file">Open File</string>

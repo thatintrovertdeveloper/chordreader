@@ -61,7 +61,11 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private var html: String? = null
     private var url: String? = null
 
-    private var filename: String? = null
+    private var filename: String?
+        get() = uiState.filename
+        set(value) {
+            uiState.filename = value
+        }
 
     @Volatile
     private var chordText: String? = null
@@ -97,7 +101,11 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         loadQuerySuggestions()
         initializeChordDictionary()
         applyPreferences()
-        showInitialMessage()
+        if (savedInstanceState != null) {
+            restoreState(savedInstanceState)
+        } else {
+            showInitialMessage()
+        }
 
         setContent {
             ChordReaderTheme {
@@ -106,20 +114,69 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         }
 
         onBackPressedDispatcher.addCallback(this) {
-            if (uiState.mode == MainMode.Searching && webView.canGoBack()) {
-                webView.goBack()
-            } else {
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
+            when {
+                uiState.mode == MainMode.Searching && webView.canGoBack() -> webView.goBack()
+                uiState.mode == MainMode.Viewing -> switchToSearchingMode()
+                else -> {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        val previousScheme = uiState.colorScheme
         applyPreferences()
+        if (previousScheme != null && previousScheme != uiState.colorScheme) {
+            recreate()
+            return
+        }
         if (uiState.mode == MainMode.Viewing && !wakeLock.isHeld) {
             acquireWakeLock()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_MODE, uiState.mode.name)
+        outState.putString(KEY_SEARCH_TEXT, uiState.searchText)
+        outState.putString(KEY_CHORD_TEXT, chordText)
+        outState.putString(KEY_FILENAME, filename)
+        outState.putInt(KEY_CAPO, capoFret)
+        outState.putInt(KEY_TRANSPOSE, transposeHalfSteps)
+        outState.putString(KEY_WEB_URL, webView.url)
+        outState.putBoolean(KEY_WEB_VISIBLE, uiState.webVisible)
+        outState.putBoolean(KEY_INFO_VISIBLE, uiState.infoVisible)
+        outState.putInt(KEY_MESSAGE_RES, uiState.messageRes)
+        outState.putBoolean(KEY_MESSAGE_CLICKABLE, uiState.messageClickable)
+    }
+
+    private fun restoreState(savedInstanceState: Bundle) {
+        uiState.searchText = savedInstanceState.getString(KEY_SEARCH_TEXT).orEmpty()
+        uiState.messageRes =
+            savedInstanceState.getInt(KEY_MESSAGE_RES, R.string.find_chords_intro_message)
+        uiState.messageClickable = savedInstanceState.getBoolean(KEY_MESSAGE_CLICKABLE, false)
+        uiState.infoVisible = savedInstanceState.getBoolean(KEY_INFO_VISIBLE, true)
+        val savedMode = savedInstanceState.getString(KEY_MODE)
+        val savedChordText = savedInstanceState.getString(KEY_CHORD_TEXT)
+        if (savedMode == MainMode.Viewing.name && savedChordText != null) {
+            filename = savedInstanceState.getString(KEY_FILENAME)
+            chordText = savedChordText
+            capoFret = savedInstanceState.getInt(KEY_CAPO, 0)
+            transposeHalfSteps = savedInstanceState.getInt(KEY_TRANSPOSE, 0)
+            uiState.mode = MainMode.Viewing
+            uiState.webVisible = false
+            uiState.dialog = null
+            analyzeChordsAndShowChordView()
+        } else {
+            uiState.mode = MainMode.Searching
+            uiState.webVisible = savedInstanceState.getBoolean(KEY_WEB_VISIBLE, false)
+            val savedUrl = savedInstanceState.getString(KEY_WEB_URL)
+            if (uiState.webVisible && savedUrl != null) {
+                webView.loadUrl(savedUrl)
+            }
         }
     }
 
@@ -566,10 +623,12 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     override fun onSaveFile(filename: String) {
-        uiState.dialog = null
         if (isInvalidFilename(filename)) {
-            toast(R.string.enter_good_filename)
-        } else if (SaveFileHelper.fileExists(this, filename)) {
+            uiState.dialog = MainDialog.SaveFile(filename, invalid = true)
+            return
+        }
+        uiState.dialog = null
+        if (SaveFileHelper.fileExists(this, filename)) {
             uiState.dialog = MainDialog.OverwriteFile(filename)
         } else {
             saveFile(filename, chordText)
@@ -690,5 +749,16 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val PROGRESS_DIALOG_MIN_TIME = 600L
         private val HISTORY_WINDOW = TimeUnit.SECONDS.toMillis(60L * 60 * 24 * 360)
         private const val PAGE_WAIT_TIME = 3000L
+        private const val KEY_MODE = "mode"
+        private const val KEY_SEARCH_TEXT = "search_text"
+        private const val KEY_CHORD_TEXT = "chord_text"
+        private const val KEY_FILENAME = "filename"
+        private const val KEY_CAPO = "capo"
+        private const val KEY_TRANSPOSE = "transpose"
+        private const val KEY_WEB_URL = "web_url"
+        private const val KEY_WEB_VISIBLE = "web_visible"
+        private const val KEY_INFO_VISIBLE = "info_visible"
+        private const val KEY_MESSAGE_RES = "message_res"
+        private const val KEY_MESSAGE_CLICKABLE = "message_clickable"
     }
 }
