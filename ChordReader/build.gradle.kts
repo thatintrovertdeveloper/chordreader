@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.handmadeideas.chordreader"
+        applicationId = "com.rotsenacob.materialchordreader"
         minSdk = 23
         targetSdk = 36
         versionCode = 8

@@ -28,7 +28,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import org.handmadeideas.chordreader.chords.Chord
 import org.handmadeideas.chordreader.chords.NoteNaming
 import org.handmadeideas.chordreader.chords.regex.ChordInText
@@ -252,6 +257,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         outState.putBoolean(KEY_INFO_VISIBLE, uiState.infoVisible)
         outState.putInt(KEY_MESSAGE_RES, uiState.messageRes)
         outState.putBoolean(KEY_MESSAGE_CLICKABLE, uiState.messageClickable)
+        outState.putBoolean(KEY_INTRO_VISIBLE, uiState.dialog is MainDialog.Intro)
     }
 
     private fun restoreState(savedInstanceState: Bundle) {
@@ -278,6 +284,9 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             if (uiState.webVisible && savedUrl != null) {
                 webView.loadUrl(savedUrl)
             }
+        }
+        if (savedInstanceState.getBoolean(KEY_INTRO_VISIBLE, false)) {
+            uiState.dialog = MainDialog.Intro(introMessage())
         }
     }
 
@@ -331,9 +340,52 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     private fun showInitialMessage() {
         if (PreferenceHelper.getFirstRunPreference(this)) {
-            uiState.dialog = MainDialog.Intro(
-                AnnotatedString.fromHtml(getString(R.string.first_run_message)),
-            )
+            uiState.dialog = MainDialog.Intro(introMessage())
+        }
+    }
+
+    private fun introMessage(): AnnotatedString {
+        val text = getString(R.string.first_run_message).lines().joinToString("\n") { line ->
+            val marker = line.indexOf('*')
+            val indentation = line.take(marker.coerceAtLeast(0))
+            if (marker >= 0 && line.getOrNull(marker + 1) == ' ' &&
+                indentation.all { it == ' ' || it == '\u00A0' || it == '\t' }
+            ) {
+                line.substring(0, marker) + "• " + line.substring(marker + 2)
+            } else {
+                line
+            }
+        }
+        return buildAnnotatedString { appendMarkdown(text) }
+    }
+
+    private fun AnnotatedString.Builder.appendMarkdown(text: String) {
+        var index = 0
+        while (index < text.length) {
+            if (text.startsWith("**", index)) {
+                val end = text.indexOf("**", index + 2)
+                if (end > index) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(text.substring(index + 2, end))
+                    }
+                    index = end + 2
+                    continue
+                }
+            }
+            if (text[index] == '[') {
+                val labelEnd = text.indexOf(']', index)
+                val urlStart = if (labelEnd >= 0) text.indexOf('(', labelEnd) else -1
+                val urlEnd = if (urlStart >= 0) text.indexOf(')', urlStart) else -1
+                if (labelEnd > index && urlStart == labelEnd + 1 && urlEnd > urlStart) {
+                    withLink(LinkAnnotation.Url(text.substring(urlStart + 1, urlEnd))) {
+                        append(text.substring(index + 1, labelEnd))
+                    }
+                    index = urlEnd + 1
+                    continue
+                }
+            }
+            append(text[index])
+            index++
         }
     }
 
@@ -861,5 +913,6 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_INFO_VISIBLE = "info_visible"
         private const val KEY_MESSAGE_RES = "message_res"
         private const val KEY_MESSAGE_CLICKABLE = "message_clickable"
+        private const val KEY_INTRO_VISIBLE = "intro_visible"
     }
 }
