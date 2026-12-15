@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Chord Reader</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
     <string name="more_options">More options</string>
     <string name="about_chord_reader">About Chord Reader</string>
     <string name="find_chords_intro_message">First, search the web to find chords.</string>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -51,16 +52,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -76,6 +78,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import org.handmadeideas.chordreader.ui.WindowWidthClass
+import org.handmadeideas.chordreader.ui.common.TooltipIconButton
+import org.handmadeideas.chordreader.ui.rememberWindowWidthClass
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import org.handmadeideas.chordreader.R
@@ -120,11 +125,13 @@ interface FindChordsCallbacks {
 fun FindChordsScreen(
     state: FindChordsUiState,
     webView: WebView,
+    searchFocusRequester: FocusRequester,
     callbacks: FindChordsCallbacks,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val searchLabel = stringResource(R.string.search_for_chords)
     val moreOptionsLabel = stringResource(R.string.more_options)
+    val widthClass = rememberWindowWidthClass()
 
     Scaffold(
         topBar = {
@@ -140,17 +147,14 @@ fun FindChordsScreen(
                 },
                 actions = {
                     if (state.mode == MainMode.Viewing) {
-                        IconButton(
-                            onClick = callbacks::onMenuSearch,
-                            modifier = Modifier.semantics { contentDescription = searchLabel },
-                        ) {
+                        TooltipIconButton(label = searchLabel, onClick = callbacks::onMenuSearch) {
                             Text("\u2315", fontSize = 22.sp)
                         }
                     }
                     Box {
-                        IconButton(
+                        TooltipIconButton(
+                            label = moreOptionsLabel,
                             onClick = { menuExpanded = true },
-                            modifier = Modifier.semantics { contentDescription = moreOptionsLabel },
                         ) {
                             Text("\u22ee", fontSize = 22.sp)
                         }
@@ -217,23 +221,32 @@ fun FindChordsScreen(
         ) {
             if (state.mode == MainMode.Searching) {
                 if (state.webVisible) {
-                    MessageCard(state, callbacks)
-                    SearchRow(state, callbacks)
+                    Box(
+                        Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                            MessageCard(state, callbacks)
+                            SearchRow(state, callbacks, searchFocusRequester)
+                        }
+                    }
                     AndroidView(
                         factory = { webView },
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
+                    Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        MessageCard(state, callbacks)
-                        SearchRow(state, callbacks)
+                        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                            MessageCard(state, callbacks)
+                            SearchRow(state, callbacks, searchFocusRequester)
+                        }
                     }
                 }
             } else {
-                ChordView(state)
+                ChordView(state, widthClass)
             }
         }
     }
@@ -281,7 +294,11 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
 }
 
 @Composable
-private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
+private fun SearchRow(
+    state: FindChordsUiState,
+    callbacks: FindChordsCallbacks,
+    focusRequester: FocusRequester,
+) {
     var expanded by remember { mutableStateOf(false) }
     var engineExpanded by remember { mutableStateOf(false) }
     val searchLabel = stringResource(R.string.search_for_chords)
@@ -302,6 +319,7 @@ private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) 
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .focusRequester(focusRequester)
                         .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.chord_search_hint)) },
@@ -310,10 +328,7 @@ private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) 
                     keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
                 )
                 if (state.searchText.isNotEmpty()) {
-                    IconButton(
-                        onClick = callbacks::onSearch,
-                        modifier = Modifier.semantics { contentDescription = searchLabel },
-                    ) {
+                    TooltipIconButton(label = searchLabel, onClick = callbacks::onSearch) {
                         Text("\u2315", fontSize = 22.sp)
                     }
                 }
@@ -337,6 +352,7 @@ private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) 
         Box {
             AssistChip(
                 onClick = { engineExpanded = true },
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
                 label = {
                     Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
                 },
@@ -366,7 +382,8 @@ private fun SearchRow(state: FindChordsUiState, callbacks: FindChordsCallbacks) 
 }
 
 @Composable
-private fun ChordView(state: FindChordsUiState) {
+private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
+    val showSidePane = widthClass == WindowWidthClass.Expanded
     val context = LocalContext.current
     val scheme = state.colorScheme
     val background = scheme?.getBackgroundColor(context)?.let { Color(it) }
@@ -392,6 +409,8 @@ private fun ChordView(state: FindChordsUiState) {
                 boxSize = it.size
             },
     ) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
         if (display != null) {
             var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
             val currentLayoutResult by rememberUpdatedState(layoutResult)
@@ -443,6 +462,7 @@ private fun ChordView(state: FindChordsUiState) {
             )
         }
 
+            if (!showSidePane) {
         popup?.let { current ->
             val popupWidthPx = with(density) { 280.dp.roundToPx() }
             val popupHeightPx = with(density) { 220.dp.roundToPx() }
@@ -464,6 +484,56 @@ private fun ChordView(state: FindChordsUiState) {
                     noteNaming = state.noteNaming ?: NoteNaming.English,
                 )
             }
+        }
+            }
+            }
+            if (showSidePane) {
+                popup?.let { current ->
+                    ChordDetailsPane(
+                        chord = current.chord,
+                        noteNaming = state.noteNaming ?: NoteNaming.English,
+                        onClose = { popup = null },
+                        modifier = Modifier.width(320.dp).fillMaxHeight(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChordDetailsPane(
+    chord: Chord,
+    noteNaming: NoteNaming,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = chord.toPrintableString(noteNaming),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                TooltipIconButton(
+                    label = stringResource(R.string.close),
+                    onClick = onClose,
+                ) {
+                    Text("\u00d7", fontSize = 22.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = guitarChordText(chord),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            )
         }
     }
 }

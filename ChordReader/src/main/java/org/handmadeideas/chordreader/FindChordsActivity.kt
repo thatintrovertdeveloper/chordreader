@@ -4,11 +4,16 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -20,6 +25,8 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import org.handmadeideas.chordreader.chords.Chord
@@ -54,6 +61,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private lateinit var webView: WebView
     private lateinit var wakeLock: PowerManager.WakeLock
     private val handler = Handler(Looper.getMainLooper())
+    private val searchFocusRequester = FocusRequester()
 
     private var chordWebpage: ChordWebpage? = null
 
@@ -109,7 +117,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
         setContent {
             ChordReaderTheme {
-                FindChordsScreen(uiState, webView, this)
+                FindChordsScreen(uiState, webView, searchFocusRequester, this)
             }
         }
 
@@ -122,6 +130,99 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
                     onBackPressedDispatcher.onBackPressed()
                 }
             }
+        }
+    }
+
+    // Shortcuts must run before a focused text field consumes the key.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed &&
+            !event.isAltPressed && !event.isShiftPressed
+        ) {
+            val handled = when (event.keyCode) {
+                KeyEvent.KEYCODE_F -> {
+                    if (uiState.mode == MainMode.Searching) {
+                        searchFocusRequester.requestFocus()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                KeyEvent.KEYCODE_S -> {
+                    if (uiState.mode == MainMode.Viewing && uiState.dialog == null) {
+                        onMenuSave()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                KeyEvent.KEYCODE_O -> {
+                    if (uiState.dialog == null) {
+                        onMenuOpenFile()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                KeyEvent.KEYCODE_R -> {
+                    if (uiState.mode == MainMode.Searching && uiState.webVisible && !uiState.loading) {
+                        onMenuRefresh()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                else -> false
+            }
+            if (handled) {
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        category: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, category)
+        if (category == 0) {
+            val group = KeyboardShortcutGroup(getString(R.string.app_name))
+            group.addItem(
+                KeyboardShortcutInfo(
+                    getString(R.string.search_for_chords),
+                    KeyEvent.KEYCODE_F,
+                    KeyEvent.META_CTRL_ON,
+                )
+            )
+            group.addItem(
+                KeyboardShortcutInfo(
+                    getString(R.string.save_chords),
+                    KeyEvent.KEYCODE_S,
+                    KeyEvent.META_CTRL_ON,
+                )
+            )
+            group.addItem(
+                KeyboardShortcutInfo(
+                    getString(R.string.open_file),
+                    KeyEvent.KEYCODE_O,
+                    KeyEvent.META_CTRL_ON,
+                )
+            )
+            group.addItem(
+                KeyboardShortcutInfo(
+                    getString(R.string.refresh),
+                    KeyEvent.KEYCODE_R,
+                    KeyEvent.META_CTRL_ON,
+                )
+            )
+            data.add(group)
         }
     }
 

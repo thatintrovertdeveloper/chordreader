@@ -3,17 +3,20 @@ package org.handmadeideas.chordreader.ui.settings
 import android.preference.PreferenceManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -26,12 +29,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +41,7 @@ import org.handmadeideas.chordreader.R
 import org.handmadeideas.chordreader.chords.NoteNaming
 import org.handmadeideas.chordreader.data.ColorScheme
 import org.handmadeideas.chordreader.helper.PreferenceHelper
+import org.handmadeideas.chordreader.ui.common.TooltipIconButton
 import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
 
 private sealed interface SettingsDialog {
@@ -65,6 +68,7 @@ fun SettingsScreen(
     val noteNamingExplanations = stringArrayResource(R.array.note_namings_explanations)
     val textSizeKey = stringResource(R.string.pref_text_size)
     val textSizeMedium = stringResource(R.string.text_size_medium_value)
+    val backLabel = stringResource(R.string.back)
 
     var textSizeValue by remember {
         mutableStateOf(
@@ -72,7 +76,7 @@ fun SettingsScreen(
         )
     }
     var scheme by remember {
-        mutableStateOf(PreferenceHelper.getColorScheme(context) ?: ColorScheme.Dark)
+        mutableStateOf(PreferenceHelper.getColorScheme(context) ?: ColorScheme.Android)
     }
     var noteNaming by remember { mutableStateOf(PreferenceHelper.getNoteNaming(context)) }
     var firstRun by remember { mutableStateOf(PreferenceHelper.getFirstRunPreference(context)) }
@@ -106,11 +110,9 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
-                    IconButton(
+                    TooltipIconButton(
+                        label = backLabel,
                         onClick = onBack,
-                        modifier = Modifier.semantics {
-                            contentDescription = context.getString(R.string.back)
-                        },
                     ) {
                         Text("\u2190", fontSize = 24.sp)
                     }
@@ -118,7 +120,11 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
+        Box(
+            Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxHeight()) {
             item {
                 SettingsSectionHeader(stringResource(R.string.pref_category_appearance))
             }
@@ -168,6 +174,7 @@ fun SettingsScreen(
                     },
                 )
             }
+        }
         }
     }
 
