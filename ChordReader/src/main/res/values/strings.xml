@@ -99,16 +99,9 @@
     <string name="pref_first_run_title">Reset Introduction</string>
     <string name="pref_first_run_summary">Show introductory message again.</string>
     <string name="first_run_title">Welcome to Material Chord Reader!</string>
-    <string name="first_run_message">**What\'s New in 1.0?**\n\
-\u00A0\u00A0* Note namings:\n\
-\u00A0\u00A0\u00A0\u00A0- English (A, B, C)\n\
-\u00A0\u00A0\u00A0\u00A0- N. European (A, H, C)\n\
-\u00A0\u00A0\u00A0\u00A0- S. European (Do, Re, Mi)\n\
-\u00A0\u00A0* Popup shows multiple fingerings.\n\
-\u00A0\u00A0* Removed ads.\n\
-\u00A0\u00A0* Open-sourced the app.\n\
-\n\
-Material Chord Reader is **free software**.</string> 
+    <string name="first_run_message">**Getting started**\n\
+\u00A0\u00A0* Search for a song or artist to find chords.\n\
+\u00A0\u00A0* Tap a chord to see its fingerings.\n\
+\u00A0\u00A0* Use the menu to transpose, change the capo, or save a chart.</string>
 
-    
 </resources>
