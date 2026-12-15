@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.db;
+package com.rotsenacob.materialchordreader.db;
 
 public class Transposition {
 

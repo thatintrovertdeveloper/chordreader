@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.common
+package com.rotsenacob.materialchordreader.ui.common
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton

@@ -1,8 +1,8 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 import android.content.Context;
 
-import org.handmadeideas.chordreader.util.UtilLogger;
+import com.rotsenacob.materialchordreader.util.UtilLogger;
 
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;

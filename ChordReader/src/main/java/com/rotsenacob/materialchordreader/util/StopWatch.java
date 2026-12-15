@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.util;
+package com.rotsenacob.materialchordreader.util;
 
 public class StopWatch {
 	

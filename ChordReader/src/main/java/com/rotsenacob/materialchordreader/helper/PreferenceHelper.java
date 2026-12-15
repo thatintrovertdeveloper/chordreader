@@ -1,14 +1,14 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
 import android.preference.PreferenceManager;
-import org.handmadeideas.chordreader.R;
-import org.handmadeideas.chordreader.chords.NoteNaming;
-import org.handmadeideas.chordreader.data.ColorScheme;
-import org.handmadeideas.chordreader.data.SearchEngine;
-import org.handmadeideas.chordreader.util.UtilLogger;
+import com.rotsenacob.materialchordreader.R;
+import com.rotsenacob.materialchordreader.chords.NoteNaming;
+import com.rotsenacob.materialchordreader.data.ColorScheme;
+import com.rotsenacob.materialchordreader.data.SearchEngine;
+import com.rotsenacob.materialchordreader.util.UtilLogger;
 
 public class PreferenceHelper {
 	
@@ -17,7 +17,7 @@ public class PreferenceHelper {
 	private static NoteNaming noteNaming = null;
 	private static SearchEngine searchEngine = null;
 	
-	private static UtilLogger log = new UtilLogger(org.handmadeideas.chordreader.helper.PreferenceHelper.class);
+	private static UtilLogger log = new UtilLogger(com.rotsenacob.materialchordreader.helper.PreferenceHelper.class);
 		
 	public static float getTextSizePreference(Context context) {
 		

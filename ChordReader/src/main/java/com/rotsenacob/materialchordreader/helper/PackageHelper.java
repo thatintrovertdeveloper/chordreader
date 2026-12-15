@@ -1,12 +1,12 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 import android.content.Context;
 import android.content.pm.PackageManager.NameNotFoundException;
-import org.handmadeideas.chordreader.util.UtilLogger;
+import com.rotsenacob.materialchordreader.util.UtilLogger;
 
 public class PackageHelper {
 
-	private static UtilLogger log = new UtilLogger(org.handmadeideas.chordreader.helper.PackageHelper.class);
+	private static UtilLogger log = new UtilLogger(com.rotsenacob.materialchordreader.helper.PackageHelper.class);
 	
 	public static String getVersionName(Context context) {
 		try {

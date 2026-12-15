@@ -1,13 +1,13 @@
-package org.handmadeideas.chordreader
+package com.rotsenacob.materialchordreader
 
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import org.handmadeideas.chordreader.helper.ThemeHelper
-import org.handmadeideas.chordreader.ui.about.AboutScreen
-import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import com.rotsenacob.materialchordreader.helper.ThemeHelper
+import com.rotsenacob.materialchordreader.ui.about.AboutScreen
+import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 
 class AboutActivity : ComponentActivity() {
 

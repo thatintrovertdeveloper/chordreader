@@ -1,12 +1,12 @@
-package org.handmadeideas.chordreader.test;
+package com.rotsenacob.materialchordreader.test;
 
 import static org.junit.Assert.assertEquals;
 
-import org.handmadeideas.chordreader.chords.Chord;
-import org.handmadeideas.chordreader.chords.ChordQuality;
-import org.handmadeideas.chordreader.chords.ChordRoot;
-import org.handmadeideas.chordreader.chords.NoteNaming;
-import org.handmadeideas.chordreader.chords.regex.ChordParser;
+import com.rotsenacob.materialchordreader.chords.Chord;
+import com.rotsenacob.materialchordreader.chords.ChordQuality;
+import com.rotsenacob.materialchordreader.chords.ChordRoot;
+import com.rotsenacob.materialchordreader.chords.NoteNaming;
+import com.rotsenacob.materialchordreader.chords.regex.ChordParser;
 import org.junit.Test;
 
 public class NoteNamingsTest {

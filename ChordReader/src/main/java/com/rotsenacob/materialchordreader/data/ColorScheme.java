@@ -1,11 +1,11 @@
-package org.handmadeideas.chordreader.data;
+package com.rotsenacob.materialchordreader.data;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import android.content.Context;
 
-import org.handmadeideas.chordreader.R;
+import com.rotsenacob.materialchordreader.R;
 
 
 public enum ColorScheme {

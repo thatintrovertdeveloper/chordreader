@@ -1,14 +1,14 @@
-package org.handmadeideas.chordreader.ui.main
+package com.rotsenacob.materialchordreader.ui.main
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.AnnotatedString
-import org.handmadeideas.chordreader.R
-import org.handmadeideas.chordreader.chords.Chord
-import org.handmadeideas.chordreader.chords.NoteNaming
-import org.handmadeideas.chordreader.data.ColorScheme
-import org.handmadeideas.chordreader.data.SearchEngine
+import com.rotsenacob.materialchordreader.R
+import com.rotsenacob.materialchordreader.chords.Chord
+import com.rotsenacob.materialchordreader.chords.NoteNaming
+import com.rotsenacob.materialchordreader.data.ColorScheme
+import com.rotsenacob.materialchordreader.data.SearchEngine
 
 enum class MainMode { Searching, Viewing }
 

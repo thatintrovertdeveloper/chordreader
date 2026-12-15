@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
 public class Chord implements Cloneable {
 
@@ -52,7 +52,7 @@ public class Chord implements Cloneable {
 	@Override
 	public Object clone() {
 			
-		org.handmadeideas.chordreader.chords.Chord clonedChord = new org.handmadeideas.chordreader.chords.Chord();
+		com.rotsenacob.materialchordreader.chords.Chord clonedChord = new com.rotsenacob.materialchordreader.chords.Chord();
 		
 		clonedChord.root = this.root;
 		clonedChord.quality = this.quality;
@@ -65,10 +65,10 @@ public class Chord implements Cloneable {
 				
 	}
 	
-	public static org.handmadeideas.chordreader.chords.Chord newChord(ChordRoot root, ChordQuality quality, ChordExtended seventh,
+	public static com.rotsenacob.materialchordreader.chords.Chord newChord(ChordRoot root, ChordQuality quality, ChordExtended seventh,
                                                                     ChordAdded added, ChordSuspended suspended, ChordRoot overridingRoot) {
 		
-		org.handmadeideas.chordreader.chords.Chord chord = new org.handmadeideas.chordreader.chords.Chord();
+		com.rotsenacob.materialchordreader.chords.Chord chord = new com.rotsenacob.materialchordreader.chords.Chord();
 		
 		chord.root = root;
 		chord.quality = quality;
@@ -101,7 +101,7 @@ public class Chord implements Cloneable {
 			return false;
 		if (getClass() != obj.getClass())
 			return false;
-		org.handmadeideas.chordreader.chords.Chord other = (org.handmadeideas.chordreader.chords.Chord) obj;
+		com.rotsenacob.materialchordreader.chords.Chord other = (com.rotsenacob.materialchordreader.chords.Chord) obj;
 		if (added == null) {
 			if (other.added != null)
 				return false;

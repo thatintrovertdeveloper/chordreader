@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
 import java.util.*;
 
@@ -29,24 +29,24 @@ public enum ChordAdded {
 	public static List<String> getAllAliases() {
 		List<String> result = new ArrayList<String>();
 		
-		for (org.handmadeideas.chordreader.chords.ChordAdded chordAdded : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordAdded chordAdded : values()) {
 			result.addAll(chordAdded.aliases);
 		}
 		
 		return result;
 	}
 	
-	private static Map<String, org.handmadeideas.chordreader.chords.ChordAdded> lookupMap = new HashMap<String, org.handmadeideas.chordreader.chords.ChordAdded>();
+	private static Map<String, com.rotsenacob.materialchordreader.chords.ChordAdded> lookupMap = new HashMap<String, com.rotsenacob.materialchordreader.chords.ChordAdded>();
 	
 	static {
-		for (org.handmadeideas.chordreader.chords.ChordAdded value : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordAdded value : values()) {
 			for (String alias : value.aliases) {
 				lookupMap.put(alias.toLowerCase(), value);
 			}
 		}
 	}
 	
-	public static org.handmadeideas.chordreader.chords.ChordAdded findByAlias(String alias) {
+	public static com.rotsenacob.materialchordreader.chords.ChordAdded findByAlias(String alias) {
 		return lookupMap.get(alias.toLowerCase());
 	}
 

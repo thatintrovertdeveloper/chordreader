@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui
+package com.rotsenacob.materialchordreader.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration

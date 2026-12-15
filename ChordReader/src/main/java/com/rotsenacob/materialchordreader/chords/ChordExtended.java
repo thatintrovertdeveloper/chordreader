@@ -1,9 +1,9 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
 
 import java.util.*;
 
-import static org.handmadeideas.chordreader.chords.ChordQuality.*;
+import static com.rotsenacob.materialchordreader.chords.ChordQuality.*;
 
 /**
  * e.g. seventh, ninth, elevenths
@@ -63,7 +63,7 @@ public enum ChordExtended {
 	public static List<String> getAllAliases() {
 		List<String> result = new ArrayList<String>();
 		
-		for (org.handmadeideas.chordreader.chords.ChordExtended chordSeventh : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordExtended chordSeventh : values()) {
 			result.addAll(chordSeventh.aliases);
 		}
 		
@@ -71,17 +71,17 @@ public enum ChordExtended {
 	}		
 	
 	
-	private static Map<String, org.handmadeideas.chordreader.chords.ChordExtended> lookupMap = new HashMap<String, org.handmadeideas.chordreader.chords.ChordExtended>();
+	private static Map<String, com.rotsenacob.materialchordreader.chords.ChordExtended> lookupMap = new HashMap<String, com.rotsenacob.materialchordreader.chords.ChordExtended>();
 	
 	static {
-		for (org.handmadeideas.chordreader.chords.ChordExtended value : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordExtended value : values()) {
 			for (String alias : value.aliases) {
 				lookupMap.put(alias.toLowerCase(), value);
 			}
 		}
 	}
 	
-	public static org.handmadeideas.chordreader.chords.ChordExtended findByAlias(String alias) {
+	public static com.rotsenacob.materialchordreader.chords.ChordExtended findByAlias(String alias) {
 		
 		// special case for M7 and m7
 		if (alias.equals("M7")) {

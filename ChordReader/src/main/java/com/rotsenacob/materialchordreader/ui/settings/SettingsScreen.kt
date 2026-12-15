@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.settings
+package com.rotsenacob.materialchordreader.ui.settings
 
 import android.preference.PreferenceManager
 import androidx.activity.compose.BackHandler
@@ -37,12 +37,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.handmadeideas.chordreader.R
-import org.handmadeideas.chordreader.chords.NoteNaming
-import org.handmadeideas.chordreader.data.ColorScheme
-import org.handmadeideas.chordreader.helper.PreferenceHelper
-import org.handmadeideas.chordreader.ui.common.TooltipIconButton
-import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import com.rotsenacob.materialchordreader.R
+import com.rotsenacob.materialchordreader.chords.NoteNaming
+import com.rotsenacob.materialchordreader.data.ColorScheme
+import com.rotsenacob.materialchordreader.helper.PreferenceHelper
+import com.rotsenacob.materialchordreader.ui.common.TooltipIconButton
+import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 
 private sealed interface SettingsDialog {
     data object TextSize : SettingsDialog

@@ -1,7 +1,7 @@
-package org.handmadeideas.chordreader.chords.regex;
+package com.rotsenacob.materialchordreader.chords.regex;
 
-import org.handmadeideas.chordreader.chords.*;
-import org.handmadeideas.chordreader.util.ListUtil;
+import com.rotsenacob.materialchordreader.chords.*;
+import com.rotsenacob.materialchordreader.util.ListUtil;
 
 import java.util.*;
 import java.util.regex.Pattern;

@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.main
+package com.rotsenacob.materialchordreader.ui.main
 
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -32,9 +32,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.handmadeideas.chordreader.R
-import org.handmadeideas.chordreader.chords.Chord
-import org.handmadeideas.chordreader.helper.ChordDictionary
+import com.rotsenacob.materialchordreader.R
+import com.rotsenacob.materialchordreader.chords.Chord
+import com.rotsenacob.materialchordreader.helper.ChordDictionary
 
 private const val STRING_COUNT = 6
 private const val FRET_COUNT = 5

@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 public class DialogHelper {
 

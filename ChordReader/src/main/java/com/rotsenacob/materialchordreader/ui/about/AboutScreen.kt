@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.about
+package com.rotsenacob.materialchordreader.ui.about
 
 import android.content.Intent
 import android.graphics.Color as AndroidColor
@@ -31,10 +31,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import org.handmadeideas.chordreader.R
-import org.handmadeideas.chordreader.helper.PackageHelper
-import org.handmadeideas.chordreader.ui.common.TooltipIconButton
-import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import com.rotsenacob.materialchordreader.R
+import com.rotsenacob.materialchordreader.helper.PackageHelper
+import com.rotsenacob.materialchordreader.ui.common.TooltipIconButton
+import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

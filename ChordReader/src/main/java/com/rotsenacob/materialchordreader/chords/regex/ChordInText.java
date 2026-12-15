@@ -1,6 +1,6 @@
-package org.handmadeideas.chordreader.chords.regex;
+package com.rotsenacob.materialchordreader.chords.regex;
 
-import org.handmadeideas.chordreader.chords.Chord;
+import com.rotsenacob.materialchordreader.chords.Chord;
 
 import java.util.Comparator;
 
@@ -29,9 +29,9 @@ public class ChordInText {
 	}
 	
 	
-	public static org.handmadeideas.chordreader.chords.regex.ChordInText newChordInText(Chord chord, int startIndex, int endIndex) {
+	public static com.rotsenacob.materialchordreader.chords.regex.ChordInText newChordInText(Chord chord, int startIndex, int endIndex) {
 		
-		org.handmadeideas.chordreader.chords.regex.ChordInText result = new org.handmadeideas.chordreader.chords.regex.ChordInText();
+		com.rotsenacob.materialchordreader.chords.regex.ChordInText result = new com.rotsenacob.materialchordreader.chords.regex.ChordInText();
 		
 		result.chord = chord;
 		result.startIndex = startIndex;
@@ -40,11 +40,11 @@ public class ChordInText {
 		return result;
 	}
 
-	public static Comparator<org.handmadeideas.chordreader.chords.regex.ChordInText> sortByStartIndex() {
-		return new Comparator<org.handmadeideas.chordreader.chords.regex.ChordInText>() {
+	public static Comparator<com.rotsenacob.materialchordreader.chords.regex.ChordInText> sortByStartIndex() {
+		return new Comparator<com.rotsenacob.materialchordreader.chords.regex.ChordInText>() {
 
 			@Override
-			public int compare(org.handmadeideas.chordreader.chords.regex.ChordInText object1, org.handmadeideas.chordreader.chords.regex.ChordInText object2) {
+			public int compare(com.rotsenacob.materialchordreader.chords.regex.ChordInText object1, com.rotsenacob.materialchordreader.chords.regex.ChordInText object2) {
 				return object1.getStartIndex() - object2.getStartIndex();
 			}};
 	}

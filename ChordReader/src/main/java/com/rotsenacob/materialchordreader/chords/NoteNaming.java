@@ -1,7 +1,7 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
-import org.handmadeideas.chordreader.R;
-import org.handmadeideas.chordreader.util.EnumMultiMapBuilder;
+import com.rotsenacob.materialchordreader.R;
+import com.rotsenacob.materialchordreader.util.EnumMultiMapBuilder;
 
 import java.util.*;
 

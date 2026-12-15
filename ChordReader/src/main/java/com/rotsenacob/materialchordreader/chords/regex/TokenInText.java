@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords.regex;
+package com.rotsenacob.materialchordreader.chords.regex;
 
 public class TokenInText {
 
@@ -15,9 +15,9 @@ public class TokenInText {
 		return endIndex;
 	}
 
-	public static org.handmadeideas.chordreader.chords.regex.TokenInText newTokenInText(String token, int startIndex, int endIndex) {
+	public static com.rotsenacob.materialchordreader.chords.regex.TokenInText newTokenInText(String token, int startIndex, int endIndex) {
 		
-		org.handmadeideas.chordreader.chords.regex.TokenInText tokenInText = new org.handmadeideas.chordreader.chords.regex.TokenInText();
+		com.rotsenacob.materialchordreader.chords.regex.TokenInText tokenInText = new com.rotsenacob.materialchordreader.chords.regex.TokenInText();
 		
 		tokenInText.token = token;
 		tokenInText.startIndex = startIndex;

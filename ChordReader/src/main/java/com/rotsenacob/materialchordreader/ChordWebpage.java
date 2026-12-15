@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader;
+package com.rotsenacob.materialchordreader;
 
 public enum ChordWebpage {
 

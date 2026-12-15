@@ -1,11 +1,11 @@
-package org.handmadeideas.chordreader.helper
+package com.rotsenacob.materialchordreader.helper
 
 import android.text.Html
-import org.handmadeideas.chordreader.ChordWebpage
-import org.handmadeideas.chordreader.chords.NoteNaming
-import org.handmadeideas.chordreader.chords.regex.ChordParser
-import org.handmadeideas.chordreader.util.StringUtil
-import org.handmadeideas.chordreader.util.UtilLogger
+import com.rotsenacob.materialchordreader.ChordWebpage
+import com.rotsenacob.materialchordreader.chords.NoteNaming
+import com.rotsenacob.materialchordreader.chords.regex.ChordParser
+import com.rotsenacob.materialchordreader.util.StringUtil
+import com.rotsenacob.materialchordreader.util.UtilLogger
 import java.util.regex.Pattern
 
 object WebPageExtractionHelper {

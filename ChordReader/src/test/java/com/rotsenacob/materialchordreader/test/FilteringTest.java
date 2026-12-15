@@ -1,9 +1,9 @@
-package org.handmadeideas.chordreader.test;
+package com.rotsenacob.materialchordreader.test;
 
 import static org.junit.Assert.assertEquals;
 
-import org.handmadeideas.chordreader.chords.NoteNaming;
-import org.handmadeideas.chordreader.chords.regex.ChordParser;
+import com.rotsenacob.materialchordreader.chords.NoteNaming;
+import com.rotsenacob.materialchordreader.chords.regex.ChordParser;
 import org.junit.Test;
 
 public class FilteringTest {

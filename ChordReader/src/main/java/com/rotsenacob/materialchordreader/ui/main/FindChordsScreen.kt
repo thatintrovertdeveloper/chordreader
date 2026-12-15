@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.main
+package com.rotsenacob.materialchordreader.ui.main
 
 import android.webkit.WebView
 import androidx.compose.foundation.background
@@ -78,17 +78,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import org.handmadeideas.chordreader.ui.WindowWidthClass
-import org.handmadeideas.chordreader.ui.common.TooltipIconButton
-import org.handmadeideas.chordreader.ui.rememberWindowWidthClass
+import com.rotsenacob.materialchordreader.ui.WindowWidthClass
+import com.rotsenacob.materialchordreader.ui.common.TooltipIconButton
+import com.rotsenacob.materialchordreader.ui.rememberWindowWidthClass
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import org.handmadeideas.chordreader.R
-import org.handmadeideas.chordreader.chords.Chord
-import org.handmadeideas.chordreader.chords.NoteNaming
-import org.handmadeideas.chordreader.data.SearchEngine
-import org.handmadeideas.chordreader.helper.DialogHelper
-import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import com.rotsenacob.materialchordreader.R
+import com.rotsenacob.materialchordreader.chords.Chord
+import com.rotsenacob.materialchordreader.chords.NoteNaming
+import com.rotsenacob.materialchordreader.data.SearchEngine
+import com.rotsenacob.materialchordreader.helper.DialogHelper
+import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 import kotlin.math.roundToInt
 
 interface FindChordsCallbacks {

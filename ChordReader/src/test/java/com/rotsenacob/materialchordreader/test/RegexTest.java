@@ -1,17 +1,17 @@
-package org.handmadeideas.chordreader.test;
+package com.rotsenacob.materialchordreader.test;
 
-import static org.handmadeideas.chordreader.chords.ChordAdded.*;
-import static org.handmadeideas.chordreader.chords.ChordExtended.*;
-import static org.handmadeideas.chordreader.chords.ChordQuality.*;
-import static org.handmadeideas.chordreader.chords.ChordRoot.*;
-import static org.handmadeideas.chordreader.chords.ChordSuspended.*;
+import static com.rotsenacob.materialchordreader.chords.ChordAdded.*;
+import static com.rotsenacob.materialchordreader.chords.ChordExtended.*;
+import static com.rotsenacob.materialchordreader.chords.ChordQuality.*;
+import static com.rotsenacob.materialchordreader.chords.ChordRoot.*;
+import static com.rotsenacob.materialchordreader.chords.ChordSuspended.*;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import org.handmadeideas.chordreader.chords.Chord;
-import org.handmadeideas.chordreader.chords.NoteNaming;
-import org.handmadeideas.chordreader.chords.regex.ChordParser;
+import com.rotsenacob.materialchordreader.chords.Chord;
+import com.rotsenacob.materialchordreader.chords.NoteNaming;
+import com.rotsenacob.materialchordreader.chords.regex.ChordParser;
 import org.junit.Test;
 
 public class RegexTest {

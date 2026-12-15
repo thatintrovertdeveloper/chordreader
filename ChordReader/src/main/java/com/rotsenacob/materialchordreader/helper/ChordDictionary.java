@@ -1,12 +1,12 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 import android.content.Context;
-import org.handmadeideas.chordreader.R;
-import org.handmadeideas.chordreader.chords.Chord;
-import org.handmadeideas.chordreader.chords.NoteNaming;
-import org.handmadeideas.chordreader.chords.regex.ChordParser;
-import org.handmadeideas.chordreader.util.StringUtil;
-import org.handmadeideas.chordreader.util.UtilLogger;
+import com.rotsenacob.materialchordreader.R;
+import com.rotsenacob.materialchordreader.chords.Chord;
+import com.rotsenacob.materialchordreader.chords.NoteNaming;
+import com.rotsenacob.materialchordreader.chords.regex.ChordParser;
+import com.rotsenacob.materialchordreader.util.StringUtil;
+import com.rotsenacob.materialchordreader.util.UtilLogger;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -16,7 +16,7 @@ import java.util.*;
 
 public class ChordDictionary {
 
-	private static UtilLogger log = new UtilLogger(org.handmadeideas.chordreader.helper.ChordDictionary.class);
+	private static UtilLogger log = new UtilLogger(com.rotsenacob.materialchordreader.helper.ChordDictionary.class);
 	
 	// maps chords to finger positions on guitar frets, e.g. 133211
 	private static Map<Chord, List<String>> chordsToGuitarChords = null;

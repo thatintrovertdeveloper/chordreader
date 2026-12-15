@@ -1,7 +1,7 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
-import org.handmadeideas.chordreader.chords.Chord;
-import org.handmadeideas.chordreader.chords.ChordRoot;
+import com.rotsenacob.materialchordreader.chords.Chord;
+import com.rotsenacob.materialchordreader.chords.ChordRoot;
 
 public class TransposeHelper {
 

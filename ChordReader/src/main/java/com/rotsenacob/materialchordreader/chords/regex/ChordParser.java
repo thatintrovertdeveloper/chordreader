@@ -1,8 +1,8 @@
-package org.handmadeideas.chordreader.chords.regex;
+package com.rotsenacob.materialchordreader.chords.regex;
 
-import org.handmadeideas.chordreader.chords.*;
-import org.handmadeideas.chordreader.util.StringUtil;
-import org.handmadeideas.chordreader.util.UtilLogger;
+import com.rotsenacob.materialchordreader.chords.*;
+import com.rotsenacob.materialchordreader.util.StringUtil;
+import com.rotsenacob.materialchordreader.util.UtilLogger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 public class ChordParser {
 
-	private static UtilLogger log = new UtilLogger(org.handmadeideas.chordreader.chords.regex.ChordParser.class);
+	private static UtilLogger log = new UtilLogger(com.rotsenacob.materialchordreader.chords.regex.ChordParser.class);
 	// characters that may show up in a written chord
 	private static final Pattern TOKEN_PATTERN = Pattern.compile("[\\w#+/]+");
 	private static final Pattern LOWERCASE_WORD_PATTERN = Pattern.compile("[a-z]+");

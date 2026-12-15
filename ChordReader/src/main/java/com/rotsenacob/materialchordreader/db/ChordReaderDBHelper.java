@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.db;
+package com.rotsenacob.materialchordreader.db;
 
 import android.content.ContentValues;
 import android.content.Context;
@@ -82,7 +82,7 @@ public class ChordReaderDBHelper extends SQLiteOpenHelper {
 	}
 
 	public Transposition findTranspositionByFilename(CharSequence filename) {
-		synchronized (org.handmadeideas.chordreader.db.ChordReaderDBHelper.class) {
+		synchronized (com.rotsenacob.materialchordreader.db.ChordReaderDBHelper.class) {
 			Cursor cursor = null;
 			try {
 				cursor = db.query(TABLE_TRANSPOSITIONS, 
@@ -110,7 +110,7 @@ public class ChordReaderDBHelper extends SQLiteOpenHelper {
 	}
 	
 	public void saveTransposition(CharSequence filename, int transpose, int capo) {
-		synchronized (org.handmadeideas.chordreader.db.ChordReaderDBHelper.class) {
+		synchronized (com.rotsenacob.materialchordreader.db.ChordReaderDBHelper.class) {
 						
 			ContentValues contentValues = new ContentValues();
 			contentValues.put(COLUMN_CAPO, capo);
@@ -129,7 +129,7 @@ public class ChordReaderDBHelper extends SQLiteOpenHelper {
 	
 	
 	public List<String> findAllQueries(long timestamp, CharSequence prefix) {
-		synchronized (org.handmadeideas.chordreader.db.ChordReaderDBHelper.class) {
+		synchronized (com.rotsenacob.materialchordreader.db.ChordReaderDBHelper.class) {
 			Cursor cursor = null;
 			List<String> result = new ArrayList<String>();
 			try {
@@ -162,7 +162,7 @@ public class ChordReaderDBHelper extends SQLiteOpenHelper {
 	 * @return
 	 */
 	public boolean saveQuery(String queryText) {
-		synchronized (org.handmadeideas.chordreader.db.ChordReaderDBHelper.class) {
+		synchronized (com.rotsenacob.materialchordreader.db.ChordReaderDBHelper.class) {
 			
 			long currentTime = System.currentTimeMillis();
 			

@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
 import java.util.*;
 
@@ -27,7 +27,7 @@ public enum ChordQuality {
 	public static List<String> getAllAliases() {
 		List<String> result = new ArrayList<String>();
 		
-		for (org.handmadeideas.chordreader.chords.ChordQuality chordQuality : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordQuality chordQuality : values()) {
 			result.addAll(chordQuality.aliases);
 		}
 		
@@ -35,17 +35,17 @@ public enum ChordQuality {
 	}	
 	
 	
-	private static Map<String, org.handmadeideas.chordreader.chords.ChordQuality> lookupMap = new HashMap<String, org.handmadeideas.chordreader.chords.ChordQuality>();
+	private static Map<String, com.rotsenacob.materialchordreader.chords.ChordQuality> lookupMap = new HashMap<String, com.rotsenacob.materialchordreader.chords.ChordQuality>();
 	
 	static {
-		for (org.handmadeideas.chordreader.chords.ChordQuality value : values()) {
+		for (com.rotsenacob.materialchordreader.chords.ChordQuality value : values()) {
 			for (String alias : value.aliases) {
 				lookupMap.put(alias.toLowerCase(), value);
 			}
 		}
 	}
 	
-	public static org.handmadeideas.chordreader.chords.ChordQuality findByAlias(String alias) {
+	public static com.rotsenacob.materialchordreader.chords.ChordQuality findByAlias(String alias) {
 		
 		// special case for 'm'
 		if (alias.equals("m")) {

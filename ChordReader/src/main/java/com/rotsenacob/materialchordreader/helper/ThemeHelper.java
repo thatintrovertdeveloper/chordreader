@@ -1,10 +1,10 @@
-package org.handmadeideas.chordreader.helper;
+package com.rotsenacob.materialchordreader.helper;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.preference.PreferenceManager;
-import org.handmadeideas.chordreader.R;
+import com.rotsenacob.materialchordreader.R;
 
 /**
  * Applies the user's color scheme preference to the activity configuration so

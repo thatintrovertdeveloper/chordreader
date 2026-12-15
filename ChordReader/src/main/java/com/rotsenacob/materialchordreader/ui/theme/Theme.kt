@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.ui.theme
+package com.rotsenacob.materialchordreader.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

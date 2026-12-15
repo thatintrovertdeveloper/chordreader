@@ -1,6 +1,6 @@
-package org.handmadeideas.chordreader.data
+package com.rotsenacob.materialchordreader.data
 
-import org.handmadeideas.chordreader.R
+import com.rotsenacob.materialchordreader.R
 
 enum class SearchEngine(
 	val labelRes: Int,

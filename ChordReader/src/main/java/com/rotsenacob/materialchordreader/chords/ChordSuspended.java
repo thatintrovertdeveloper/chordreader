@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords;
+package com.rotsenacob.materialchordreader.chords;
 
 import java.util.ArrayList;
 import java.util.Arrays;

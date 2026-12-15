@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader.chords.regex;
+package com.rotsenacob.materialchordreader.chords.regex;
 
 import java.util.regex.Pattern;
 

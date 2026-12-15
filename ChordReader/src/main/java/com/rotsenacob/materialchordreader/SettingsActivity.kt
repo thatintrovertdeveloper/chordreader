@@ -1,4 +1,4 @@
-package org.handmadeideas.chordreader
+package com.rotsenacob.materialchordreader
 
 import android.content.Context
 import android.content.Intent
@@ -6,10 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import org.handmadeideas.chordreader.helper.PreferenceHelper
-import org.handmadeideas.chordreader.helper.ThemeHelper
-import org.handmadeideas.chordreader.ui.settings.SettingsScreen
-import org.handmadeideas.chordreader.ui.theme.ChordReaderTheme
+import com.rotsenacob.materialchordreader.helper.PreferenceHelper
+import com.rotsenacob.materialchordreader.helper.ThemeHelper
+import com.rotsenacob.materialchordreader.ui.settings.SettingsScreen
+import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 
 class SettingsActivity : ComponentActivity() {
 
