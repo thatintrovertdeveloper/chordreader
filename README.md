@@ -4,7 +4,7 @@ Chord Reader fetches chord charts and tabulatures from the web, saves them, and 
 
 ## Status
 
-This is a fork of the [ChordReader](https://github.com/marcelklehr/chordreader) app by [ Marcel Klehr ](https://github.com/marcelklehr), updated so it keeps working on current Android versions. The UI is now Kotlin and Jetpack Compose with Material 3; chord parsing, persistence, and web extraction remain Java. It works with ultimate-guitar.com.
+This is a fork of the [ChordReader](https://github.com/marcelklehr/chordreader) app by [ Marcel Klehr ](https://github.com/marcelklehr), updated so it keeps working on current Android versions. The UI is now Kotlin and Jetpack Compose with Material 3; chord parsing, persistence, and web extraction remain Java.
 
 ## Build
 
