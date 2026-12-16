@@ -469,6 +469,8 @@ private fun SearchRow(
                 expanded = expanded && filtered.isNotEmpty(),
                 onDismissRequest = { expanded = false },
                 modifier = Modifier.fillMaxWidth(0.9f),
+                // Keep focus on the text field so opening/updating suggestions does not hide IME.
+                properties = PopupProperties(focusable = false),
             ) {
                 filtered.forEach { suggestion ->
                     DropdownMenuItem(
