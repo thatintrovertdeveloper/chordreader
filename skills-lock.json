@@ -119,6 +119,13 @@
       "source": "android/skills",
       "sourceType": "github"
     },
+    "git-workflow": {
+      "commit": "fcb06bc31b57bc6ff1510452be54a200c6317c34",
+      "computedHash": "c0b19b5d5096fa494ed95084a205e9d21a6605e9097e7f5145ff461606c87c2e",
+      "skillPath": "skills/git-workflow/SKILL.md",
+      "source": "lufox-digital/git-workflow-skill",
+      "sourceType": "github"
+    },
     "glance-appwidget-updates-and-memory": {
       "commit": "be1f7881aa19e20341208930ef7527eaca102d83",
       "computedHash": "ede2da6ac3f9348e2c23d6df60dfc0794332a576a874660af06f414dfe9f93e5",
