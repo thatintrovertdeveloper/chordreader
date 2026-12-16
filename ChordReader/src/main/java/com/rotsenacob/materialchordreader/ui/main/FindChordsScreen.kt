@@ -6,9 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +51,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -64,6 +71,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,13 +80,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -87,13 +101,17 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -102,6 +120,7 @@ import com.rotsenacob.materialchordreader.ui.WindowWidthClass
 import com.rotsenacob.materialchordreader.ui.common.TooltipIconButton
 import com.rotsenacob.materialchordreader.ui.rememberWindowWidthClass
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.rotsenacob.materialchordreader.R
 import com.rotsenacob.materialchordreader.chords.Chord
@@ -114,7 +133,7 @@ import kotlin.math.roundToInt
 /** Highest text-size index (XS=0 … XL=4); matches PreferenceHelper's five sizes. */
 private const val TEXT_SIZE_MAX_INDEX = 4
 
-private enum class OverflowSubmenu { Chart, Files, App }
+private enum class OverflowSubmenu { Chart, App }
 
 interface FindChordsCallbacks {
     fun onSearchTextChange(text: String)
@@ -128,6 +147,7 @@ interface FindChordsCallbacks {
     fun onMenuSave()
     fun onMenuRefresh()
     fun onMenuStop()
+    fun onOpenRecentFile(filename: String)
     fun onMenuOpenFile()
     fun onMenuEditFile()
     fun onMenuManageFiles()
@@ -148,6 +168,8 @@ interface FindChordsCallbacks {
     fun onConfirmDelete(checked: BooleanArray)
     fun onSnackbarResult(id: Long, actionPerformed: Boolean)
     fun onTranspose(capo: Int, transpose: Int)
+    fun onUnsavedSave()
+    fun onUnsavedDiscard()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,6 +187,14 @@ fun FindChordsScreen(
     val widthClass = rememberWindowWidthClass()
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarResources = LocalResources.current
+    val compactTopBar = widthClass == WindowWidthClass.Compact
+    val density = LocalDensity.current
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val compactImeLayout = state.mode == MainMode.Searching &&
+        imeBottomPx > 0 &&
+        windowHeightPx > 0 &&
+        windowHeightPx - imeBottomPx < with(density) { 260.dp.roundToPx() }
     LaunchedEffect(state.snackbarEvent) {
         val event = state.snackbarEvent ?: return@LaunchedEffect
         val message = if (event.messageArg != null) {
@@ -193,16 +223,37 @@ fun FindChordsScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            if (!compactImeLayout) {
+                TopAppBar(
                 title = {
-                    val title = if (state.mode == MainMode.Viewing) {
-                        state.filename
-                            ?: state.viewingTitle
+                    if (state.mode == MainMode.Viewing) {
+                        val title = state.viewingTitle?.takeIf { it.isNotBlank() }
+                            ?: state.filename?.let(::chartTitleFromFilename)
                             ?: stringResource(R.string.unsaved_chart)
+                        Column {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (state.chartDirty) R.string.chart_status_unsaved
+                                    else R.string.chart_status_saved
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
                     } else {
-                        stringResource(R.string.app_name)
+                        Text(
+                            stringResource(R.string.app_name),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 actions = {
                     if (state.mode == MainMode.Viewing) {
@@ -214,8 +265,10 @@ fun FindChordsScreen(
                         TextButton(onClick = callbacks::onMenuTranspose) {
                             Text(transposeLabel, maxLines = 1)
                         }
-                        TextButton(onClick = callbacks::onMenuSave) {
-                            Text(saveLabel, maxLines = 1)
+                        if (!compactTopBar) {
+                            TextButton(onClick = callbacks::onMenuSave) {
+                                Text(saveLabel, maxLines = 1)
+                            }
                         }
                     }
                     Box {
@@ -236,6 +289,13 @@ fun FindChordsScreen(
                             },
                         ) {
                             if (state.mode == MainMode.Viewing) {
+                                if (compactTopBar) {
+                                    MenuItem(true, R.string.save_chords) {
+                                        menuExpanded = false
+                                        activeSubmenu = null
+                                        callbacks.onMenuSave()
+                                    }
+                                }
                                 NestedMenuItem(
                                     titleRes = R.string.chart_tools,
                                     expanded = activeSubmenu == OverflowSubmenu.Chart,
@@ -259,32 +319,27 @@ fun FindChordsScreen(
                                     }
                                 }
                             }
+                            if (state.mode == MainMode.Viewing) {
+                                HorizontalDivider()
+                            }
                             if (state.mode == MainMode.Searching && state.webVisible && !state.loading) {
                                 MenuItem(true, R.string.refresh) {
                                     menuExpanded = false
                                     callbacks.onMenuRefresh()
                                 }
-                            }
-                            if (state.mode == MainMode.Searching && state.webVisible && !state.loading) {
                                 HorizontalDivider()
                             }
-                            NestedMenuItem(
-                                titleRes = R.string.files,
-                                expanded = activeSubmenu == OverflowSubmenu.Files,
-                                onClick = { activeSubmenu = OverflowSubmenu.Files },
-                                onDismissRequest = { activeSubmenu = null },
-                            ) {
-                                MenuItem(true, R.string.open_file) {
-                                    menuExpanded = false
-                                    activeSubmenu = null
-                                    callbacks.onMenuOpenFile()
-                                }
-                                MenuItem(true, R.string.manage_saved_files) {
-                                    menuExpanded = false
-                                    activeSubmenu = null
-                                    callbacks.onMenuManageFiles()
-                                }
+                            MenuItem(true, R.string.open_file) {
+                                menuExpanded = false
+                                activeSubmenu = null
+                                callbacks.onMenuOpenFile()
                             }
+                            MenuItem(true, R.string.manage_saved_files) {
+                                menuExpanded = false
+                                activeSubmenu = null
+                                callbacks.onMenuManageFiles()
+                            }
+                            HorizontalDivider()
                             NestedMenuItem(
                                 titleRes = R.string.app_options,
                                 expanded = activeSubmenu == OverflowSubmenu.App,
@@ -305,7 +360,8 @@ fun FindChordsScreen(
                         }
                     }
                 },
-            )
+                )
+            }
         },
     ) { padding ->
         Column(
@@ -322,8 +378,10 @@ fun FindChordsScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                            MessageCard(state, callbacks)
-                            SearchRow(state, callbacks, searchFocusRequester)
+                            if (!compactImeLayout) {
+                                MessageCard(state, callbacks)
+                            }
+                            SearchRow(state, callbacks, searchFocusRequester, compact = compactImeLayout)
                         }
                     }
                     AndroidView(
@@ -333,11 +391,17 @@ fun FindChordsScreen(
                 } else {
                     Box(
                         Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = if (compactImeLayout) {
+                            Alignment.BottomCenter
+                        } else {
+                            Alignment.Center
+                        },
                     ) {
                         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                            MessageCard(state, callbacks)
-                            SearchRow(state, callbacks, searchFocusRequester)
+                            if (!compactImeLayout) {
+                                MessageCard(state, callbacks)
+                            }
+                            SearchRow(state, callbacks, searchFocusRequester, compact = compactImeLayout)
                         }
                     }
                 }
@@ -426,51 +490,185 @@ private fun MessageCard(state: FindChordsUiState, callbacks: FindChordsCallbacks
 }
 
 @Composable
+private fun AnchoredPopupMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    anchorBounds: Rect,
+    width: Dp,
+    itemCount: Int,
+    compact: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!expanded || anchorBounds.width <= 0f || width <= 0.dp || itemCount <= 0) return
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val navigationBottomPx = WindowInsets.navigationBars.getBottom(density)
+    val topBoundPx = WindowInsets.statusBars.getTop(density)
+    val bottomBoundPx = (windowSize.height - maxOf(imeBottomPx, navigationBottomPx))
+        .coerceAtLeast(topBoundPx)
+    val gapPx = with(density) { if (compact) 2.dp.roundToPx() else 8.dp.roundToPx() }
+    val itemHeightPx = with(density) { 48.dp.roundToPx() }
+    val menuPaddingPx = with(density) { 4.dp.roundToPx() }
+    val desiredHeightPx = itemCount * itemHeightPx + menuPaddingPx
+    val anchorTop = anchorBounds.top.roundToInt()
+    val anchorBottom = anchorBounds.bottom.roundToInt()
+    val spaceBelow = (bottomBoundPx - anchorBottom - gapPx).coerceAtLeast(0)
+    val spaceAbove = (anchorTop - topBoundPx - gapPx).coerceAtLeast(0)
+    val openAbove = spaceBelow < desiredHeightPx && spaceAbove > spaceBelow
+    val availablePx = if (openAbove) spaceAbove else spaceBelow
+    if (availablePx <= 0) return
+
+    val provider = remember(openAbove, gapPx, topBoundPx, bottomBoundPx) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val x = anchorBounds.left.coerceIn(
+                    0,
+                    (windowSize.width - popupContentSize.width).coerceAtLeast(0),
+                )
+                val maxY = (bottomBoundPx - popupContentSize.height).coerceAtLeast(topBoundPx)
+                val y = if (openAbove) {
+                    (anchorBounds.top - gapPx - popupContentSize.height)
+                        .coerceIn(topBoundPx, maxY)
+                } else {
+                    (anchorBounds.bottom + gapPx)
+                        .coerceIn(topBoundPx, maxY)
+                }
+                return IntOffset(x, y)
+            }
+        }
+    }
+
+    Popup(
+        popupPositionProvider = provider,
+        onDismissRequest = onDismissRequest,
+        // Keep focus on the text field so opening/updating suggestions does not hide IME.
+        properties = PopupProperties(focusable = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(width)
+                .heightIn(max = with(density) { availablePx.toDp() }),
+            shape = MenuDefaults.shape,
+            color = MenuDefaults.containerColor,
+            tonalElevation = MenuDefaults.TonalElevation,
+            shadowElevation = MenuDefaults.ShadowElevation,
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SearchRow(
     state: FindChordsUiState,
     callbacks: FindChordsCallbacks,
     focusRequester: FocusRequester,
+    compact: Boolean = false,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var engineExpanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var engineExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchFocused by rememberSaveable { mutableStateOf(false) }
+    val restoreFocusOnAttach = remember { searchFocused }
+    var fieldFocused by remember { mutableStateOf(false) }
+    var fieldBounds by remember { mutableStateOf(Rect.Zero) }
+    var engineBounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val searchLabel = stringResource(R.string.search_for_chords)
     val filtered = remember(state.searchText, state.suggestions) {
         state.suggestions
             .filter { state.searchText.isBlank() || it.contains(state.searchText, ignoreCase = true) }
-            .take(8)
+            .take(4)
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = state.searchText,
-                    onValueChange = {
-                        callbacks.onSearchTextChange(it)
-                        expanded = true
+    // The recreated window needs a few frames before the field can take focus again.
+    LaunchedEffect(restoreFocusOnAttach) {
+        if (!restoreFocusOnAttach) return@LaunchedEffect
+        repeat(10) {
+            withFrameNanos { }
+            if (fieldFocused) {
+                keyboardController?.show()
+                return@LaunchedEffect
+            }
+            focusRequester.requestFocus()
+        }
+        withFrameNanos { }
+        if (fieldFocused) keyboardController?.show()
+    }
+    // Ignore transient blur during rotation; clear only if focus stays away.
+    LaunchedEffect(fieldFocused) {
+        if (!fieldFocused) {
+            repeat(30) { withFrameNanos { } }
+            if (windowInfo.isWindowFocused) {
+                searchFocused = false
+            }
+        }
+    }
+    LaunchedEffect(compact) {
+        if (compact) {
+            engineExpanded = false
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = if (compact) 0.dp else 4.dp),
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { fieldBounds = it.boundsInWindow() },
+        ) {
+            OutlinedTextField(
+                value = state.searchText,
+                onValueChange = {
+                    callbacks.onSearchTextChange(it)
+                    expanded = true
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged {
+                        fieldFocused = it.isFocused
+                        if (it.isFocused) {
+                            searchFocused = true
+                            if (filtered.isNotEmpty()) expanded = true
+                        }
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { if (it.isFocused && filtered.isNotEmpty()) expanded = true },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.chord_search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
-                )
-                if (state.searchText.isNotEmpty()) {
-                    TooltipIconButton(label = searchLabel, onClick = callbacks::onSearch) {
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.chord_search_hint)) },
+                trailingIcon = {
+                    TooltipIconButton(
+                        label = searchLabel,
+                        onClick = callbacks::onSearch,
+                        enabled = state.searchText.isNotBlank(),
+                    ) {
                         Icon(Icons.Filled.Search, contentDescription = null)
                     }
-                }
-            }
-            DropdownMenu(
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { callbacks.onSearch() }),
+            )
+            AnchoredPopupMenu(
                 expanded = expanded && filtered.isNotEmpty(),
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.fillMaxWidth(0.9f),
-                // Keep focus on the text field so opening/updating suggestions does not hide IME.
-                properties = PopupProperties(focusable = false),
+                anchorBounds = fieldBounds,
+                width = maxWidth,
+                itemCount = filtered.size,
+                compact = compact,
             ) {
                 filtered.forEach { suggestion ->
                     DropdownMenuItem(
@@ -483,31 +681,70 @@ private fun SearchRow(
                 }
             }
         }
-        Box {
-            AssistChip(
-                onClick = { engineExpanded = true },
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                label = {
-                    Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
-                },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(
-                expanded = engineExpanded,
-                onDismissRequest = { engineExpanded = false },
+        if (!compact) {
+            Box(
+                Modifier.onGloballyPositioned { engineBounds = it.boundsInWindow() },
             ) {
-                SearchEngine.entries.forEach { engine ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(engine.labelRes)) },
-                        trailingIcon = if (engine == state.searchEngine) {
-                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                        } else {
-                            null
-                        },
-                        onClick = {
-                            engineExpanded = false
-                            callbacks.onSearchEngineChange(engine)
-                        },
+                AssistChip(
+                    onClick = { engineExpanded = true },
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                    label = {
+                        Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
+                    },
+                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                )
+                AnchoredPopupMenu(
+                    expanded = engineExpanded,
+                    onDismissRequest = { engineExpanded = false },
+                    anchorBounds = engineBounds,
+                    width = with(density) { engineBounds.width.toDp() },
+                    itemCount = SearchEngine.entries.size,
+                    compact = false,
+                ) {
+                    SearchEngine.entries.forEach { engine ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(engine.labelRes)) },
+                            trailingIcon = if (engine == state.searchEngine) {
+                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                engineExpanded = false
+                                callbacks.onSearchEngineChange(engine)
+                            },
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (state.recentCharts.isEmpty()) {
+                    AssistChip(
+                        onClick = callbacks::onMenuOpenFile,
+                        label = { Text(stringResource(R.string.saved_charts)) },
+                    )
+                } else {
+                    state.recentCharts.forEach { file ->
+                        AssistChip(
+                            onClick = { callbacks.onOpenRecentFile(file) },
+                            label = {
+                                Text(
+                                    text = chartTitleFromFilename(file),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                    AssistChip(
+                        onClick = callbacks::onMenuOpenFile,
+                        label = { Text(stringResource(R.string.all_saved_charts)) },
                     )
                 }
             }
@@ -526,6 +763,14 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
         ?: MaterialTheme.colorScheme.onBackground
     val linkColor = scheme?.getLinkColor(context)?.let { Color(it) }
         ?: MaterialTheme.colorScheme.primary
+    val linkStyles = remember(linkColor) {
+        TextLinkStyles(
+            style = SpanStyle(
+                color = linkColor,
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+    }
     val display = state.chordDisplay
 
     var textOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -533,6 +778,7 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
     var popup by remember { mutableStateOf<ChordPopup?>(null) }
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var chartWidthPx by remember { mutableStateOf(0) }
 
     Box(
         Modifier
@@ -544,7 +790,7 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
             },
     ) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { chartWidthPx = it.width }) {
         if (display != null) {
             var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
             val currentLayoutResult by rememberUpdatedState(layoutResult)
@@ -559,18 +805,14 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
                 )
             }
 
-            val annotated = remember(display, linkColor) {
+            val annotated = remember(display, linkStyles) {
                 buildAnnotatedString {
                     append(display.text)
                     display.chordRanges.forEachIndexed { index, range ->
-                        addStyle(
-                            SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-                            range.first,
-                            range.last + 1,
-                        )
                         addLink(
                             LinkAnnotation.Clickable(
                                 tag = index.toString(),
+                                styles = linkStyles,
                                 linkInteractionListener = { showChordPopup(index) },
                             ),
                             range.first,
@@ -620,6 +862,35 @@ private fun ChordView(state: FindChordsUiState, widthClass: WindowWidthClass) {
                     .onGloballyPositioned { textOrigin = it.localToWindow(Offset.Zero) },
                 onTextLayout = { layoutResult = it },
             )
+            val maxHorizontalScroll = horizontalScrollState.maxValue
+            if (maxHorizontalScroll > 0 && chartWidthPx > 0) {
+                val trackWidthPx = (chartWidthPx - with(density) { 32.dp.roundToPx() }).coerceAtLeast(1)
+                val viewportFraction = (chartWidthPx.toFloat() / (chartWidthPx + maxHorizontalScroll))
+                    .coerceIn(0f, 1f)
+                val thumbWidthPx = (trackWidthPx * viewportFraction)
+                    .coerceAtLeast(with(density) { 24.dp.toPx() })
+                    .coerceAtMost(trackWidthPx.toFloat())
+                val scrollFraction = horizontalScrollState.value.toFloat() / maxHorizontalScroll
+                val thumbOffsetPx = ((trackWidthPx - thumbWidthPx) * scrollFraction)
+                    .roundToInt()
+                    .coerceAtLeast(0)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(foreground.copy(alpha = 0.22f), MaterialTheme.shapes.extraSmall),
+                ) {
+                    Box(
+                        Modifier
+                            .offset { IntOffset(thumbOffsetPx, 0) }
+                            .width(with(density) { thumbWidthPx.toDp() })
+                            .fillMaxHeight()
+                            .background(foreground.copy(alpha = 0.65f), MaterialTheme.shapes.extraSmall),
+                    )
+                }
+            }
         }
 
             if (!showSidePane) {
@@ -726,6 +997,25 @@ private fun ChordPopupContent(chord: Chord, noteNaming: NoteNaming) {
 @Composable
 private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCallbacks) {
     when (val dialog = state.dialog) {
+        MainDialog.UnsavedChanges -> AlertDialog(
+            onDismissRequest = callbacks::onDialogDismiss,
+            title = { Text(stringResource(R.string.unsaved_chart_title)) },
+            text = { Text(stringResource(R.string.unsaved_chart_message)) },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = callbacks::onDialogDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    TextButton(onClick = callbacks::onUnsavedDiscard) {
+                        Text(stringResource(R.string.discard))
+                    }
+                    TextButton(onClick = callbacks::onUnsavedSave) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            },
+        )
+
         is MainDialog.Intro -> AlertDialog(
             onDismissRequest = callbacks::onIntroConfirmed,
             title = { Text(stringResource(R.string.first_run_title)) },
@@ -750,13 +1040,24 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                     Text(stringResource(if (dialog.editMode) R.string.edit_chords else R.string.confirm_chordchart))
                 },
                 text = {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-                        minLines = 8,
-                        maxLines = 12,
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(
+                                if (dialog.editMode) R.string.edit_chords_hint
+                                else R.string.confirm_chords_hint
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                            minLines = 8,
+                            maxLines = 12,
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { callbacks.onConfirmChart(text) }) {
@@ -851,13 +1152,17 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                                         .fillMaxWidth()
                                         .selectable(
                                             selected = index == dialog.selected,
+                                            role = Role.RadioButton,
                                             onClick = { callbacks.onSelectOpenFile(index) },
                                         )
                                         .padding(vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     RadioButton(selected = index == dialog.selected, onClick = null)
-                                    Text(filename, modifier = Modifier.padding(start = 12.dp))
+                                    Text(
+                                        chartTitleFromFilename(filename),
+                                        modifier = Modifier.padding(start = 12.dp),
+                                    )
                                 }
                             }
                         }
@@ -923,7 +1228,10 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                                             checked = checked[index],
                                             onCheckedChange = null,
                                         )
-                                    Text(filename, modifier = Modifier.padding(start = 8.dp))
+                                    Text(
+                                        chartTitleFromFilename(filename),
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
                                 }
                             }
                         }

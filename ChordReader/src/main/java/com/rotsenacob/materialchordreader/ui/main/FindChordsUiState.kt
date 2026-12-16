@@ -19,6 +19,7 @@ data class ChordDisplay(
 )
 
 sealed interface MainDialog {
+    object UnsavedChanges : MainDialog
     data class Intro(val message: AnnotatedString) : MainDialog
     data class ConfirmChart(val editMode: Boolean, val text: String) : MainDialog
     data class SaveFile(val suggestedName: String, val invalid: Boolean = false) : MainDialog
@@ -52,6 +53,8 @@ class FindChordsUiState {
     var mode by mutableStateOf(MainMode.Searching)
     var filename by mutableStateOf<String?>(null)
     var viewingTitle by mutableStateOf<String?>(null)
+    var chartDirty by mutableStateOf(false)
+    var recentCharts by mutableStateOf<List<String>>(emptyList())
     var searchText by mutableStateOf("")
     var suggestions by mutableStateOf<List<String>>(emptyList())
     var webVisible by mutableStateOf(false)
@@ -74,4 +77,14 @@ class FindChordsUiState {
     var snackbarEvent by mutableStateOf<SnackbarEvent?>(null)
     /** Deleted files awaiting possible Undo, keyed by SnackbarEvent id. */
     var pendingDeletedFiles by mutableStateOf<Map<Long, List<Pair<String, String>>>>(emptyMap())
+}
+
+fun chartTitleFromFilename(filename: String): String {
+    val trimmed = filename.trim()
+    val withoutExtension = if (trimmed.endsWith(".txt", ignoreCase = true)) {
+        trimmed.dropLast(4)
+    } else {
+        trimmed
+    }
+    return withoutExtension.replace('_', ' ').trim().ifEmpty { trimmed }
 }

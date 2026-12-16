@@ -50,6 +50,7 @@ import com.rotsenacob.materialchordreader.helper.ThemeHelper
 import com.rotsenacob.materialchordreader.helper.TransposeHelper
 import com.rotsenacob.materialchordreader.helper.WebPageExtractionHelper
 import com.rotsenacob.materialchordreader.ui.main.ChordDisplay
+import com.rotsenacob.materialchordreader.ui.main.chartTitleFromFilename
 import com.rotsenacob.materialchordreader.ui.main.FindChordsCallbacks
 import com.rotsenacob.materialchordreader.ui.main.FindChordsScreen
 import com.rotsenacob.materialchordreader.ui.main.FindChordsUiState
@@ -64,6 +65,8 @@ import org.json.JSONTokener
 import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
+
+private enum class PendingLeave { Search, OpenFilePicker }
 
 class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
@@ -93,6 +96,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private var chordsInText: List<ChordInText>? = null
     private var capoFret = 0
     private var transposeHalfSteps = 0
+    private var savedTextBaseline: String? = null
+    private var pendingLeaveAction: PendingLeave? = null
 
     private val settingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -137,7 +142,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         onBackPressedDispatcher.addCallback(this) {
             when {
                 uiState.mode == MainMode.Searching && webView.canGoBack() -> webView.goBack()
-                uiState.mode == MainMode.Viewing -> switchToSearchingMode()
+                uiState.mode == MainMode.Viewing -> requestSearchingMode()
                 else -> {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -250,6 +255,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         if (uiState.mode == MainMode.Viewing && !wakeLock.isHeld) {
             acquireWakeLock()
         }
+        refreshRecentCharts()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -259,6 +265,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         outState.putString(KEY_CHORD_TEXT, chordText)
         outState.putString(KEY_FILENAME, filename)
         outState.putString(KEY_VIEWING_TITLE, uiState.viewingTitle)
+        outState.putBoolean(KEY_CHART_DIRTY, uiState.chartDirty)
+        outState.putString(KEY_SAVED_TEXT, savedTextBaseline)
         outState.putInt(KEY_CAPO, capoFret)
         outState.putInt(KEY_TRANSPOSE, transposeHalfSteps)
         outState.putString(KEY_WEB_URL, webView.url)
@@ -274,6 +282,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     private fun restoreState(savedInstanceState: Bundle) {
         uiState.searchText = savedInstanceState.getString(KEY_SEARCH_TEXT).orEmpty()
+        savedTextBaseline = savedInstanceState.getString(KEY_SAVED_TEXT)
+        uiState.chartDirty = savedInstanceState.getBoolean(KEY_CHART_DIRTY, false)
         uiState.messageRes =
             savedInstanceState.getInt(KEY_MESSAGE_RES, R.string.find_chords_intro_message)
         uiState.messageClickable = savedInstanceState.getBoolean(KEY_MESSAGE_CLICKABLE, false)
@@ -289,9 +299,14 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         val savedChordText = savedInstanceState.getString(KEY_CHORD_TEXT)
         if (savedMode == MainMode.Viewing.name && savedChordText != null) {
             filename = savedInstanceState.getString(KEY_FILENAME)
-            uiState.viewingTitle = savedInstanceState.getString(KEY_VIEWING_TITLE)
+            val restoredTitle = savedInstanceState.getString(KEY_VIEWING_TITLE)
+            uiState.viewingTitle = restoredTitle?.takeIf { it.isNotBlank() }
+                ?: filename?.let(::chartTitleFromFilename)
                 ?: derivedTitle(savedChordText, savedInstanceState.getString(KEY_SEARCH_TEXT).orEmpty())
             chordText = savedChordText
+            if (savedTextBaseline == null && filename != null && !uiState.chartDirty) {
+                savedTextBaseline = savedChordText
+            }
             capoFret = savedInstanceState.getInt(KEY_CAPO, 0)
             transposeHalfSteps = savedInstanceState.getInt(KEY_TRANSPOSE, 0)
             uiState.mode = MainMode.Viewing
@@ -346,6 +361,17 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
                 runOnUiThread { uiState.suggestions = queries }
             } finally {
                 dbHelper?.close()
+            }
+        }.start()
+    }
+
+    private fun refreshRecentCharts() {
+        Thread {
+            val recent = SaveFileHelper.getSavedFilenames(this).take(3)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    uiState.recentCharts = recent
+                }
             }
         }.start()
     }
@@ -596,17 +622,38 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun derivedTitle(text: String?, searchText: String): String? {
-        val firstLine = text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
-        return firstLine?.takeIf { it.isNotEmpty() }
-            ?: searchText.trim().takeIf { it.isNotEmpty() }
+        val candidate = text?.lineSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.take(8)
+            ?.firstOrNull { line ->
+                line.length <= 80 &&
+                    line.any { it.isLetter() } &&
+                    !isChartMetadataLine(line) &&
+                    !isChordOnlyLine(line)
+            }
+        return candidate ?: searchText.trim().takeIf { it.isNotEmpty() }
+    }
+
+    private fun isChartMetadataLine(line: String): Boolean {
+        return METADATA_PREFIXES.any { prefix -> line.startsWith(prefix, ignoreCase = true) } ||
+            SECTION_HEADER.matches(line)
+    }
+
+    private fun isChordOnlyLine(line: String): Boolean {
+        val tokens = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return tokens.isNotEmpty() && tokens.all { token ->
+            token == "|" || token == "-" || CHORD_TOKEN.matches(token)
+        }
     }
 
     private fun switchToViewingMode() {
         if (!wakeLock.isHeld) {
             acquireWakeLock()
         }
-        if (filename != null) {
-            uiState.viewingTitle = filename
+        val currentFilename = filename
+        if (currentFilename != null) {
+            uiState.viewingTitle = chartTitleFromFilename(currentFilename)
         } else if (uiState.viewingTitle.isNullOrBlank()) {
             uiState.viewingTitle = derivedTitle(chordText, uiState.searchText)
         }
@@ -620,6 +667,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         if (wakeLock.isHeld) {
             wakeLock.release()
         }
+        pendingLeaveAction = null
         resetData()
         uiState.loadFailed = false
         uiState.mode = MainMode.Searching
@@ -629,6 +677,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private fun resetData() {
         chordText = null
         filename = null
+        savedTextBaseline = null
+        uiState.chartDirty = false
         uiState.viewingTitle = null
         uiState.chartScrollX = 0
         uiState.chartScrollY = 0
@@ -728,16 +778,19 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     private fun openFile(filenameToOpen: String) {
+        val openedText = SaveFileHelper.openFile(this, filenameToOpen)
         filename = filenameToOpen
-        chordText = SaveFileHelper.openFile(this, filenameToOpen)
+        chordText = openedText
+        savedTextBaseline = openedText
+        uiState.chartDirty = false
         uiState.chartScrollX = 0
         uiState.chartScrollY = 0
         switchToViewingMode()
     }
 
-    private fun showSaveChordchartDialog() {
+    private fun showSaveChordchartDialog(): Boolean {
         if (!checkSdCard()) {
-            return
+            return false
         }
         val suggestedName = when {
             filename != null -> filename!!
@@ -746,6 +799,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             else -> "filename.txt"
         }
         uiState.dialog = MainDialog.SaveFile(suggestedName)
+        return true
     }
 
     private fun isInvalidFilename(filename: String?): Boolean {
@@ -774,9 +828,19 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             runOnUiThread {
                 if (saved) {
                     this.filename = filename
-                    uiState.viewingTitle = filename
+                    uiState.viewingTitle = chartTitleFromFilename(filename)
+                    savedTextBaseline = text
+                    uiState.chartDirty = chordText != text
+                    refreshRecentCharts()
                 }
                 showSnackbar(if (saved) R.string.file_saved else R.string.unable_to_save_file)
+                val pending = pendingLeaveAction
+                if (saved && pending != null) {
+                    pendingLeaveAction = null
+                    performPendingLeave(pending)
+                } else if (!saved) {
+                    pendingLeaveAction = null
+                }
             }
         }.start()
     }
@@ -805,7 +869,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     private fun checkSdCard(): Boolean {
         val exists = SaveFileHelper.checkStorageExists(this)
         if (!exists) {
-            showSnackbar(R.string.sd_card_not_found)
+            showSnackbar(R.string.chart_storage_unavailable)
         }
         return exists
     }
@@ -860,19 +924,36 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onMessageRetry() = refreshWebView()
 
-    override fun onMenuSearch() = switchToSearchingMode()
+    override fun onMenuSearch() {
+        if (uiState.mode == MainMode.Viewing) {
+            requestSearchingMode()
+        } else {
+            switchToSearchingMode()
+        }
+    }
 
     override fun onMenuTranspose() {
         uiState.dialog = MainDialog.Transpose(capoFret, transposeHalfSteps)
     }
 
-    override fun onMenuSave() = showSaveChordchartDialog()
+    override fun onMenuSave() {
+        showSaveChordchartDialog()
+    }
 
     override fun onMenuRefresh() = refreshWebView()
 
     override fun onMenuStop() = stopWebView()
 
-    override fun onMenuOpenFile() = showOpenFileDialog(true)
+    override fun onMenuOpenFile() {
+        if (uiState.mode == MainMode.Viewing && uiState.chartDirty) {
+            pendingLeaveAction = PendingLeave.OpenFilePicker
+            uiState.dialog = MainDialog.UnsavedChanges
+        } else {
+            showOpenFileDialog(true)
+        }
+    }
+
+    override fun onOpenRecentFile(filename: String) = openFile(filename)
 
     override fun onMenuEditFile() {
         if (chordText != null) {
@@ -905,7 +986,42 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     override fun onDialogDismiss() {
+        pendingLeaveAction = null
         uiState.dialog = null
+    }
+
+    override fun onUnsavedSave() {
+        if (pendingLeaveAction == null) {
+            uiState.dialog = null
+            return
+        }
+        uiState.dialog = null
+        if (!showSaveChordchartDialog()) {
+            pendingLeaveAction = null
+        }
+    }
+
+    override fun onUnsavedDiscard() {
+        val action = pendingLeaveAction ?: return
+        pendingLeaveAction = null
+        uiState.dialog = null
+        performPendingLeave(action)
+    }
+
+    private fun requestSearchingMode() {
+        if (uiState.mode == MainMode.Viewing && uiState.chartDirty) {
+            pendingLeaveAction = PendingLeave.Search
+            uiState.dialog = MainDialog.UnsavedChanges
+        } else {
+            switchToSearchingMode()
+        }
+    }
+
+    private fun performPendingLeave(action: PendingLeave) {
+        when (action) {
+            PendingLeave.Search -> switchToSearchingMode()
+            PendingLeave.OpenFilePicker -> showOpenFileDialog(true)
+        }
     }
 
     override fun onIntroConfirmed() {
@@ -915,6 +1031,7 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
 
     override fun onConfirmChart(text: String) {
         chordText = text
+        uiState.chartDirty = filename == null || text != savedTextBaseline
         uiState.chartScrollX = 0
         uiState.chartScrollY = 0
         switchToViewingMode()
@@ -991,6 +1108,9 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             }
         }
         uiState.dialog = null
+        if (deletedFiles.isNotEmpty()) {
+            refreshRecentCharts()
+        }
         when {
             deletedFiles.isNotEmpty() -> showSnackbar(
                 resId = if (deleteFailed) R.string.files_deleted_with_errors else R.string.files_deleted,
@@ -1015,6 +1135,9 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
                 restoredCount++
             }
         }
+        if (restoredCount > 0) {
+            refreshRecentCharts()
+        }
         if (restoredCount == deletedFiles.size) {
             showSnackbar(R.string.files_restored, restoredCount.toString())
         } else {
@@ -1033,6 +1156,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
             } finally {
                 dbHelper?.close()
             }
+        } else {
+            uiState.chartDirty = true
         }
         runWithProgress(R.string.transposing, R.string.please_wait) {
             val transposeDiff = transposeHalfSteps - transpose
@@ -1131,6 +1256,8 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_CHORD_TEXT = "chord_text"
         private const val KEY_FILENAME = "filename"
         private const val KEY_VIEWING_TITLE = "viewing_title"
+        private const val KEY_CHART_DIRTY = "chart_dirty"
+        private const val KEY_SAVED_TEXT = "saved_text"
         private const val KEY_CAPO = "capo"
         private const val KEY_TRANSPOSE = "transpose"
         private const val KEY_WEB_URL = "web_url"
@@ -1142,5 +1269,27 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         private const val KEY_CHART_SCROLL_Y = "chart_scroll_y"
         private const val KEY_CHART_SCROLL_X = "chart_scroll_x"
         private const val KEY_INTRO_VISIBLE = "intro_visible"
+        private val METADATA_PREFIXES = listOf(
+            "capo",
+            "tuning",
+            "standard tuning",
+            "tempo",
+            "bpm",
+            "difficulty",
+            "artist:",
+            "album:",
+            "key:",
+            "tabbed by",
+            "submitted by",
+            "chords by",
+            "chords:",
+        )
+        private val SECTION_HEADER = Regex(
+            """^\[?(?:intro|verse|chorus|bridge|solo|outro|instrumental)(?:\s*\d+)?\]?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val CHORD_TOKEN = Regex(
+            """^[A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?\d*(?:/[A-G][#b]?)?$"""
+        )
     }
 }

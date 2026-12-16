@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Material Chord Reader</string>
+    <string name="app_name">Chord Reader</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="more_options">More options</string>
-    <string name="about_chord_reader">About Material Chord Reader</string>
+    <string name="about_chord_reader">About Chord Reader</string>
     <string name="find_chords_intro_message">First, search the web to find chords.</string>
     <string name="find_chords_second_message">Once you\'ve found the chords you want, click here.</string>
     <string name="loading">Loading...</string>
     <string name="unsaved_chart">Unsaved chart</string>
+    <string name="chart_status_saved">Saved</string>
+    <string name="chart_status_unsaved">Unsaved changes</string>
+    <string name="unsaved_chart_title">Save changes?</string>
+    <string name="unsaved_chart_message">Save this chart before leaving? Unsaved changes will be lost.</string>
+    <string name="discard">Discard</string>
+    <string name="saved_charts">Saved charts</string>
+    <string name="all_saved_charts">All saved charts</string>
     <string name="load_failed">Couldn\'t load the page. Check your connection and try again.</string>
     <string name="retry">Retry</string>
     <string name="chord_search_hint">Enter song/artist name</string>
@@ -20,9 +27,11 @@
     <string name="search_engine_brave">Brave</string>
     <string name="chords_found">Chords identified. Click here to confirm.</string>
     <string name="confirm_chordchart">Confirm Chords</string>
-    <string name="enter_filename">Enter a filename to save to the SD card:</string>
+    <string name="confirm_chords_hint">Review the text below. Check that chords line up with the right lyrics; tap OK when it looks right.</string>
+    <string name="edit_chords_hint">Edit the chart text. Keep each chord line aligned with the lyrics below it.</string>
+    <string name="enter_filename">Enter a filename to save the chart:</string>
     <string name="save_chordchart">Save Chord Chart</string>
-    <string name="sd_card_not_found">SD card not found.</string>
+    <string name="chart_storage_unavailable">Couldn’t access chart storage. Check available device storage and try again.</string>
     <string name="save_file">Save File</string>
     <string name="file_saved">File saved.</string>
     <string name="unable_to_save_file">Unable to save file.</string>
@@ -119,7 +128,7 @@
     <string name="pref_first_run">first_run3</string>
     <string name="pref_first_run_title">Reset Introduction</string>
     <string name="pref_first_run_summary">Show introductory message again.</string>
-    <string name="first_run_title">Welcome to Material Chord Reader!</string>
+    <string name="first_run_title">Welcome to Chord Reader!</string>
     <string name="first_run_message">**Getting started**\n\
 \u00A0\u00A0* Search for a song or artist to find chords.\n\
 \u00A0\u00A0* Tap a chord to see its fingerings.\n\
