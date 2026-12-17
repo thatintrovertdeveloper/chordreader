@@ -4,7 +4,9 @@
 	<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
 				 android:label="@string/app_name"
 				 android:supportsRtl="true" android:usesCleartextTraffic="false"
-				 android:allowBackup="false"
+				 android:allowBackup="true"
+				 android:fullBackupContent="@xml/backup_rules"
+				 android:dataExtractionRules="@xml/data_extraction_rules"
 				 android:theme="@style/Theme.ChordReader.NoActionBar">
 	
 		<activity android:name="com.rotsenacob.materialchordreader.FindChordsActivity" android:label="@string/app_name"
