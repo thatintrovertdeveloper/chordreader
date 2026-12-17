@@ -45,12 +45,13 @@ fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val backLabel = stringResource(R.string.back)
+    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
 
-    val html = remember(context) {
+    val html = remember(context, privacyPolicyUrl) {
         val raw = context.resources.openRawResource(R.raw.about_body)
             .bufferedReader()
             .use { it.readText() }
-        String.format(raw, PackageHelper.getVersionName(context))
+        String.format(raw, PackageHelper.getVersionName(context), privacyPolicyUrl)
     }
 
     val css = remember(colors) {

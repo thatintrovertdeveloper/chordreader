@@ -16,7 +16,7 @@ Fetch chord charts and tablatures from the web, save them, and display them as a
 
 ## Positioning
 
-Pulls chord charts straight from the web (notably ultimate-guitar.com) inside the app, extracts a clean readable chart, highlights every chord, and lets the user transpose, capo, and save it offline. Neighboring chord-chart apps either present raw web pages or act as static lyric/chord libraries; Chord Reader's mechanism is in-app fetch plus extraction plus key adjustment.
+Pulls chord charts from web search results inside the app, extracts a clean readable chart, highlights every chord, and lets the user transpose, capo, and save it offline. Extraction is heuristic rather than site-specific, so the user always reviews the text before confirming. Neighboring chord-chart apps either present raw web pages or act as static lyric/chord libraries; Chord Reader's mechanism is in-app fetch plus extraction plus key adjustment.
 
 ## Operating Context
 
@@ -27,7 +27,7 @@ Used on Android phones and tablets during practice, rehearsal, and performance, 
 - Native Android app: single module, minSdk 23, targetSdk 36.
 - Kotlin + Jetpack Compose + Material 3 UI; chord parsing, domain model, persistence, and file helpers remain Java. No DI framework; do not add dependencies casually.
 - Search engines selectable: Google, DuckDuckGo, Bing, Brave.
-- Site-specific extraction is brittle and expected to keep working with ultimate-guitar.com; unknown sites fall back to heuristics and a user-confirmed editable text dialog.
+- Extraction is heuristic and can be brittle; chordie.com gets limited site-specific handling, and all other sites fall back to heuristics with a user-confirmed editable text dialog.
 - Chord parsing happens on a background thread and produces highlighted, tappable chord ranges. Chords open a fingering popup with multiple variations.
 - Transpose (half-steps) and capo are per-chart and persisted with the saved chart.
 - Saved charts live in app-private internal storage (`getFilesDir()/chord_reader`); legacy external-files charts are migrated once, and public-storage paths are not used.
