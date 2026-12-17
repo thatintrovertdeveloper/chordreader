@@ -117,7 +117,7 @@ No custom Gradle tasks, scripts, hooks, or CI exist. Do not run `clean` as a ver
 | minSdk | 23 |
 | JDK | 17 minimum (Java 17 compile options) |
 | Unit tests | JUnit 4.13.2 |
-| Version | versionCode 8, versionName 1.0.3 |
+| Version | versionCode 9, versionName 1.0.5 |
 
 - Dependency repositories are centralised in `settings.gradle.kts` (`google()`, `mavenCentral()`, plus `gradlePluginPortal()` for plugins). `FAIL_ON_PROJECT_REPOS` is active: never add a module-level `repositories {}` block.
 - Do not add `android.useAndroidX` or Jetifier flags.
