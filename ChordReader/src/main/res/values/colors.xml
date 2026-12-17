@@ -22,6 +22,10 @@
 	<color name="scheme_android_foreground">#FF1A1C18</color>
 	<color name="scheme_android_link">#FF386A20</color>
 
+	<!-- Launcher icon layers. -->
+	<color name="ic_launcher_background">#FF6750A4</color>
+	<color name="ic_launcher_background_disc">#FF4F378B</color>
+
 	<!-- Theme colors. Overridden in values-night. -->
 	<color name="primary">#FF6750A4</color>
 	<color name="primary_dark">#FF4F378B</color>

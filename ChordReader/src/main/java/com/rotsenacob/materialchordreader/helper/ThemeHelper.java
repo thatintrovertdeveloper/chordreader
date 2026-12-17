@@ -8,8 +8,8 @@ import com.rotsenacob.materialchordreader.R;
 
 /**
  * Applies the user's color scheme preference to the activity configuration so
- * that the day/night resources match the chosen scheme. The "Android" scheme
- * follows the system setting.
+ * that the day/night resources match the chosen scheme. The "Green" scheme
+ * (formerly "Android") follows the system setting.
  */
 public class ThemeHelper {
 
@@ -29,7 +29,7 @@ public class ThemeHelper {
 		} else if (scheme.equals(context.getString(R.string.pref_scheme_dark))) {
 			nightMode = Configuration.UI_MODE_NIGHT_YES;
 		} else {
-			// "Android": follow the system setting
+			// "Green": follow the system setting
 			return context;
 		}
 

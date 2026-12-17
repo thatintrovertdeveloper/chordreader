@@ -31,12 +31,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -47,6 +47,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,6 +97,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -130,11 +132,6 @@ import com.rotsenacob.materialchordreader.helper.DialogHelper
 import com.rotsenacob.materialchordreader.ui.theme.ChordReaderTheme
 import kotlin.math.roundToInt
 
-/** Highest text-size index (XS=0 … XL=4); matches PreferenceHelper's five sizes. */
-private const val TEXT_SIZE_MAX_INDEX = 4
-
-private enum class OverflowSubmenu { Chart, App }
-
 interface FindChordsCallbacks {
     fun onSearchTextChange(text: String)
     fun onSearchEngineChange(engine: SearchEngine)
@@ -151,8 +148,6 @@ interface FindChordsCallbacks {
     fun onMenuOpenFile()
     fun onMenuEditFile()
     fun onMenuManageFiles()
-    fun onDecreaseTextSize()
-    fun onIncreaseTextSize()
     fun onMenuSettings()
     fun onMenuAbout()
     fun onDialogDismiss()
@@ -181,7 +176,6 @@ fun FindChordsScreen(
     callbacks: FindChordsCallbacks,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    var activeSubmenu by remember { mutableStateOf<OverflowSubmenu?>(null) }
     val searchLabel = stringResource(R.string.search_for_chords)
     val moreOptionsLabel = stringResource(R.string.more_options)
     val widthClass = rememberWindowWidthClass()
@@ -274,88 +268,45 @@ fun FindChordsScreen(
                     Box {
                         TooltipIconButton(
                             label = moreOptionsLabel,
-                            onClick = {
-                                menuExpanded = true
-                                activeSubmenu = null
-                            },
+                            onClick = { menuExpanded = true },
                         ) {
                             Icon(Icons.Filled.MoreVert, contentDescription = null)
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
-                            onDismissRequest = {
-                                menuExpanded = false
-                                activeSubmenu = null
-                            },
+                            onDismissRequest = { menuExpanded = false },
                         ) {
                             if (state.mode == MainMode.Viewing) {
                                 if (compactTopBar) {
-                                    MenuItem(true, R.string.save_chords) {
+                                    MenuItem(R.string.save_chords) {
                                         menuExpanded = false
-                                        activeSubmenu = null
                                         callbacks.onMenuSave()
                                     }
                                 }
-                                NestedMenuItem(
-                                    titleRes = R.string.chart_tools,
-                                    expanded = activeSubmenu == OverflowSubmenu.Chart,
-                                    onClick = { activeSubmenu = OverflowSubmenu.Chart },
-                                    onDismissRequest = { activeSubmenu = null },
-                                ) {
-                                    MenuItem(true, R.string.edit) {
-                                        menuExpanded = false
-                                        activeSubmenu = null
-                                        callbacks.onMenuEditFile()
-                                    }
-                                    MenuItem(state.textSizeIndex > 0, R.string.decrease_text_size) {
-                                        menuExpanded = false
-                                        activeSubmenu = null
-                                        callbacks.onDecreaseTextSize()
-                                    }
-                                    MenuItem(state.textSizeIndex < TEXT_SIZE_MAX_INDEX, R.string.increase_text_size) {
-                                        menuExpanded = false
-                                        activeSubmenu = null
-                                        callbacks.onIncreaseTextSize()
-                                    }
+                                MenuItem(R.string.edit) {
+                                    menuExpanded = false
+                                    callbacks.onMenuEditFile()
                                 }
-                            }
-                            if (state.mode == MainMode.Viewing) {
                                 HorizontalDivider()
                             }
                             if (state.mode == MainMode.Searching && state.webVisible && !state.loading) {
-                                MenuItem(true, R.string.refresh) {
+                                MenuItem(R.string.refresh) {
                                     menuExpanded = false
                                     callbacks.onMenuRefresh()
                                 }
                                 HorizontalDivider()
                             }
-                            MenuItem(true, R.string.open_file) {
+                            MenuItem(R.string.open_file) {
                                 menuExpanded = false
-                                activeSubmenu = null
                                 callbacks.onMenuOpenFile()
                             }
-                            MenuItem(true, R.string.manage_saved_files) {
+                            MenuItem(R.string.settings) {
                                 menuExpanded = false
-                                activeSubmenu = null
-                                callbacks.onMenuManageFiles()
+                                callbacks.onMenuSettings()
                             }
-                            HorizontalDivider()
-                            NestedMenuItem(
-                                titleRes = R.string.app_options,
-                                expanded = activeSubmenu == OverflowSubmenu.App,
-                                onClick = { activeSubmenu = OverflowSubmenu.App },
-                                onDismissRequest = { activeSubmenu = null },
-                            ) {
-                                MenuItem(true, R.string.settings) {
-                                    menuExpanded = false
-                                    activeSubmenu = null
-                                    callbacks.onMenuSettings()
-                                }
-                                MenuItem(true, R.string.about) {
-                                    menuExpanded = false
-                                    activeSubmenu = null
-                                    callbacks.onMenuAbout()
-                                }
+                            MenuItem(R.string.about) {
+                                menuExpanded = false
+                                callbacks.onMenuAbout()
                             }
                         }
                     }
@@ -391,13 +342,20 @@ fun FindChordsScreen(
                 } else {
                     Box(
                         Modifier.fillMaxSize(),
-                        contentAlignment = if (compactImeLayout) {
-                            Alignment.BottomCenter
-                        } else {
-                            Alignment.Center
+                        contentAlignment = when {
+                            compactImeLayout -> Alignment.BottomCenter
+                            widthClass == WindowWidthClass.Expanded -> Alignment.Center
+                            else -> Alignment.TopCenter
                         },
                     ) {
-                        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .padding(
+                                    top = if (widthClass == WindowWidthClass.Expanded) 0.dp else 16.dp
+                                )
+                        ) {
                             if (!compactImeLayout) {
                                 MessageCard(state, callbacks)
                             }
@@ -415,35 +373,11 @@ fun FindChordsScreen(
 }
 
 @Composable
-private fun MenuItem(visible: Boolean, titleRes: Int, onClick: () -> Unit) {
-    if (visible) {
-        DropdownMenuItem(
-            text = { Text(stringResource(titleRes)) },
-            onClick = onClick,
-        )
-    }
-}
-
-@Composable
-private fun NestedMenuItem(
-    titleRes: Int,
-    expanded: Boolean,
-    onClick: () -> Unit,
-    onDismissRequest: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Box {
-        DropdownMenuItem(
-            text = { Text(stringResource(titleRes)) },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            onClick = onClick,
-        )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            content = content,
-        )
-    }
+private fun MenuItem(titleRes: Int, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(titleRes)) },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -583,7 +517,6 @@ private fun SearchRow(
     var fieldFocused by remember { mutableStateOf(false) }
     var fieldBounds by remember { mutableStateOf(Rect.Zero) }
     var engineBounds by remember { mutableStateOf(Rect.Zero) }
-    val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val searchLabel = stringResource(R.string.search_for_chords)
@@ -650,6 +583,31 @@ private fun SearchRow(
                     },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.chord_search_hint)) },
+                leadingIcon = {
+                    TooltipIconButton(
+                        label = stringResource(
+                            R.string.search_engine_selector,
+                            stringResource(state.searchEngine.labelRes),
+                        ),
+                        onClick = { engineExpanded = true },
+                        modifier = Modifier.onGloballyPositioned {
+                            engineBounds = it.boundsInWindow()
+                        },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(state.searchEngine.iconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
                 trailingIcon = {
                     TooltipIconButton(
                         label = searchLabel,
@@ -680,48 +638,70 @@ private fun SearchRow(
                     )
                 }
             }
-        }
-        if (!compact) {
-            Box(
-                Modifier.onGloballyPositioned { engineBounds = it.boundsInWindow() },
+            AnchoredPopupMenu(
+                expanded = engineExpanded,
+                onDismissRequest = { engineExpanded = false },
+                anchorBounds = engineBounds,
+                width = 200.dp,
+                itemCount = SearchEngine.entries.size,
+                compact = false,
             ) {
-                AssistChip(
-                    onClick = { engineExpanded = true },
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                    label = {
-                        Text(stringResource(R.string.search_with, stringResource(state.searchEngine.labelRes)))
-                    },
-                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-                )
-                AnchoredPopupMenu(
-                    expanded = engineExpanded,
-                    onDismissRequest = { engineExpanded = false },
-                    anchorBounds = engineBounds,
-                    width = with(density) { engineBounds.width.toDp() },
-                    itemCount = SearchEngine.entries.size,
-                    compact = false,
-                ) {
-                    SearchEngine.entries.forEach { engine ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(engine.labelRes)) },
-                            trailingIcon = if (engine == state.searchEngine) {
-                                { Icon(Icons.Filled.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                            onClick = {
+                SearchEngine.entries.forEach { engine ->
+                    val selected = engine == state.searchEngine
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clickable {
                                 engineExpanded = false
                                 callbacks.onSearchEngineChange(engine)
+                            }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(engine.iconRes),
+                                contentDescription = null,
+                                tint = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(engine.labelRes),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             },
                         )
                     }
                 }
             }
+        }
+        if (!compact) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.recentCharts.isEmpty()) {
@@ -730,21 +710,33 @@ private fun SearchRow(
                         label = { Text(stringResource(R.string.saved_charts)) },
                     )
                 } else {
-                    state.recentCharts.forEach { file ->
-                        AssistChip(
-                            onClick = { callbacks.onOpenRecentFile(file) },
-                            label = {
-                                Text(
-                                    text = chartTitleFromFilename(file),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                        )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        state.recentCharts.forEach { file ->
+                            AssistChip(
+                                onClick = { callbacks.onOpenRecentFile(file) },
+                                label = {
+                                    Text(
+                                        text = chartTitleFromFilename(file),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
                     }
                     AssistChip(
                         onClick = callbacks::onMenuOpenFile,
-                        label = { Text(stringResource(R.string.all_saved_charts)) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.all_saved_charts),
+                                maxLines = 1,
+                            )
+                        },
                     )
                 }
             }
@@ -1135,15 +1127,28 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                     Column {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextButton(onClick = callbacks::onToggleOpenFileSort) {
-                                Text(
-                                    stringResource(
-                                        if (dialog.sortedByDate) R.string.sort_az else R.string.sort_by_date
-                                    )
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.sort_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FilterChip(
+                                selected = !dialog.sortedByDate,
+                                onClick = {
+                                    if (dialog.sortedByDate) callbacks.onToggleOpenFileSort()
+                                },
+                                label = { Text(stringResource(R.string.sort_az)) },
+                            )
+                            FilterChip(
+                                selected = dialog.sortedByDate,
+                                onClick = {
+                                    if (!dialog.sortedByDate) callbacks.onToggleOpenFileSort()
+                                },
+                                label = { Text(stringResource(R.string.sort_by_date)) },
+                            )
                         }
                         LazyColumn(Modifier.heightIn(max = 400.dp)) {
                             itemsIndexed(dialog.filenames) { index, filename ->
@@ -1159,12 +1164,22 @@ private fun FindChordsDialogs(state: FindChordsUiState, callbacks: FindChordsCal
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     RadioButton(selected = index == dialog.selected, onClick = null)
-                                    Text(
-                                        chartTitleFromFilename(filename),
-                                        modifier = Modifier.padding(start = 12.dp),
-                                    )
+                                    Column(Modifier.padding(start = 12.dp)) {
+                                        Text(chartTitleFromFilename(filename))
+                                        Text(
+                                            text = dialog.modifiedDates.getOrElse(index) { "" },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
+                        }
+                        TextButton(
+                            onClick = callbacks::onMenuManageFiles,
+                            modifier = Modifier.align(Alignment.End),
+                        ) {
+                            Text(stringResource(R.string.manage_saved_files))
                         }
                     }
                 }

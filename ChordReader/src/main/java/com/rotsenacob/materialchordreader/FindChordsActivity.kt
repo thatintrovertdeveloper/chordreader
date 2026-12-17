@@ -63,6 +63,7 @@ import com.rotsenacob.materialchordreader.util.UtilLogger
 import org.json.JSONException
 import org.json.JSONTokener
 import java.net.URLEncoder
+import java.text.DateFormat
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 
@@ -384,7 +385,6 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         PreferenceHelper.clearCache()
         uiState.colorScheme = PreferenceHelper.getColorScheme(this)
         uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
-        uiState.textSizeIndex = PreferenceHelper.getTextSizeIndex(this)
         uiState.noteNaming = PreferenceHelper.getNoteNaming(this)
         uiState.searchEngine = PreferenceHelper.getSearchEngine(this)
     }
@@ -861,9 +861,13 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
         if (!sortedByDate) {
             filenames.sortBy { it.lowercase() }
         }
+        val dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        val modifiedDates = filenames.map {
+            dateFormat.format(SaveFileHelper.getLastModifiedDate(this, it))
+        }
         val preferredIndex = filenames.indexOf(preferredFilename ?: filename.orEmpty())
         val selected = if (preferredIndex >= 0) preferredIndex else 0
-        uiState.dialog = MainDialog.OpenFile(filenames, selected, sortedByDate)
+        uiState.dialog = MainDialog.OpenFile(filenames, modifiedDates, selected, sortedByDate)
     }
 
     private fun checkSdCard(): Boolean {
@@ -962,20 +966,6 @@ class FindChordsActivity : ComponentActivity(), FindChordsCallbacks {
     }
 
     override fun onMenuManageFiles() = startDeleteSavedFilesDialog()
-
-    override fun onDecreaseTextSize() = stepTextSize(-1)
-
-    override fun onIncreaseTextSize() = stepTextSize(1)
-
-    private fun stepTextSize(delta: Int) {
-        val next = (uiState.textSizeIndex + delta).coerceIn(0, 4)
-        if (next == uiState.textSizeIndex) {
-            return
-        }
-        PreferenceHelper.setTextSizePreference(this, next)
-        uiState.textSizeIndex = next
-        uiState.textSizeSp = PreferenceHelper.getTextSizePreference(this)
-    }
 
     override fun onMenuSettings() {
         settingsLauncher.launch(Intent(this, SettingsActivity::class.java))

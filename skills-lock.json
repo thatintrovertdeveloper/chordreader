@@ -168,6 +168,13 @@
       "source": "android/skills",
       "sourceType": "github"
     },
+    "kubai-icons": {
+      "commit": "e44579b67353ef8d2983b6e9e39457b53d5f9977",
+      "computedHash": "3c11ae58b2dd0af6763eaa756431a1e198646e6a9bff7790f2f4ebd64bee7103",
+      "skillPath": "SKILL.md",
+      "source": "kubai087/kubai-icons",
+      "sourceType": "github"
+    },
     "leanback-to-compose-tv-migration": {
       "commit": "be1f7881aa19e20341208930ef7527eaca102d83",
       "computedHash": "8dfa579f7765e8da658258562310f100046a116dd953454df4cbb2e9a17eacd3",

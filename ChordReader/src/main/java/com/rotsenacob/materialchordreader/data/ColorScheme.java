@@ -90,6 +90,11 @@ public enum ColorScheme {
 				preferenceNameToColorScheme.put(context.getText(colorScheme.getNameResource()).toString(), colorScheme);
 			}
 		}
-		return preferenceNameToColorScheme.get(name);
+		ColorScheme colorScheme = preferenceNameToColorScheme.get(name);
+		// Preserve preferences saved before the Android scheme was renamed Green.
+		if (colorScheme == null && "Android".equals(name)) {
+			colorScheme = Android;
+		}
+		return colorScheme;
 	}
 }

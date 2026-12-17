@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -136,8 +137,14 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.pref_text_size_title)) },
                     supportingContent = {
-                        Text(textSizeEntries[textSizeValues.indexOf(textSizeValue).coerceAtLeast(0)])
+                        Text(
+                            stringResource(
+                                R.string.pref_text_size_summary,
+                                textSizeEntries[textSizeValues.indexOf(textSizeValue).coerceAtLeast(0)],
+                            )
+                        )
                     },
+                    trailingContent = { DisclosureIcon() },
                     modifier = Modifier.clickable { dialog = SettingsDialog.TextSize },
                 )
             }
@@ -145,6 +152,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.pref_scheme_title)) },
                     supportingContent = { Text(stringResource(scheme.nameResource)) },
+                    trailingContent = { DisclosureIcon() },
                     modifier = Modifier.clickable { dialog = SettingsDialog.ColorScheme },
                 )
             }
@@ -156,6 +164,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.pref_note_naming_title)) },
                     supportingContent = { Text(stringResource(noteNaming.printableNameResource)) },
+                    trailingContent = { DisclosureIcon() },
                     modifier = Modifier.clickable { dialog = SettingsDialog.NoteNaming },
                 )
             }
@@ -193,6 +202,7 @@ fun SettingsScreen(
 
         SettingsDialog.ColorScheme -> ChoiceDialog(
             title = stringResource(R.string.pref_scheme_title),
+            description = stringResource(R.string.pref_scheme_description),
             entries = schemeEntries.toList(),
             selected = schemeEntries.indexOf(stringResource(scheme.nameResource)),
             onSelect = { setScheme(schemeEntries[it]) },
@@ -240,6 +250,15 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun DisclosureIcon() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun SettingsSectionHeader(text: String) {
     Text(
         text = text,
@@ -252,6 +271,7 @@ private fun SettingsSectionHeader(text: String) {
 @Composable
 private fun ChoiceDialog(
     title: String,
+    description: String? = null,
     entries: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
@@ -262,6 +282,14 @@ private fun ChoiceDialog(
         title = { Text(title) },
         text = {
             Column {
+                if (description != null) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 entries.forEachIndexed { index, entry ->
                     Row(
                         Modifier

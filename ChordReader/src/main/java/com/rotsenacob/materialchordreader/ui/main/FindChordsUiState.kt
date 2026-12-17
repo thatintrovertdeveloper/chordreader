@@ -26,6 +26,7 @@ sealed interface MainDialog {
     data class OverwriteFile(val filename: String) : MainDialog
     data class OpenFile(
         val filenames: List<String>,
+        val modifiedDates: List<String>,
         val selected: Int,
         val sortedByDate: Boolean,
     ) : MainDialog
@@ -68,7 +69,6 @@ class FindChordsUiState {
     var progress by mutableStateOf<ProgressState?>(null)
     var colorScheme by mutableStateOf<ColorScheme?>(null)
     var textSizeSp by mutableStateOf(16f)
-    var textSizeIndex by mutableStateOf(2)
     var chartScrollY by mutableStateOf(0)
     var chartScrollX by mutableStateOf(0)
     var noteNaming by mutableStateOf<NoteNaming?>(null)
