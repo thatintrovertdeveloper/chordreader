@@ -39,8 +39,20 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
             echo "Release keystore decoded."
           else
-            echo "No RELEASE_KEYSTORE_BASE64 secret; release APK will be unsigned."
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is required"
+            exit 1
           fi
+
+      - name: Require release signing secrets
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          : "${RELEASE_KEYSTORE_PASSWORD:?RELEASE_KEYSTORE_PASSWORD secret is required}"
+          : "${RELEASE_KEY_ALIAS:?RELEASE_KEY_ALIAS secret is required}"
+          : "${RELEASE_KEY_PASSWORD:?RELEASE_KEY_PASSWORD secret is required}"
+          test -s "$RUNNER_TEMP/release.keystore"
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
@@ -61,6 +73,12 @@ jobs:
           safe_ref="${GITHUB_REF_NAME//\//-}"
           cp "$apk" "dist/chord-reader-${safe_ref}.apk"
           echo "APK_PATH=dist/chord-reader-${safe_ref}.apk" >> "$GITHUB_ENV"
+
+      - name: Verify signed APK
+        run: |
+          signer=$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$signer"
+          "$signer" verify --min-sdk-version 23 "$APK_PATH"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v7
